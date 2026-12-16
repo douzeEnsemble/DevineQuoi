@@ -21,8 +21,19 @@ export function replaceChildren(parent: Element, ...children: Child[]): void {
   parent.replaceChildren(...children.filter((child): child is Node | string => Boolean(child)));
 }
 
+// Durée d'affichage du message de statut : le temps de le lire, pas plus,
+// sans quoi il recouvre les boutons de la page.
+export const STATUS_DURATION_MS = 6000;
+let statusTimer: ReturnType<typeof setTimeout> | undefined;
+
 // Message de statut lu par les lecteurs d'écran : la région existe dès le
-// chargement (index.html), seul son texte change (A11Y-08).
+// chargement (index.html), seul son texte change (A11Y-08). Un lecteur d'écran
+// annonce le texte à son apparition : l'effacer ensuite ne change rien pour lui.
 export function announce(message: string): void {
-  document.getElementById("status")!.textContent = message;
+  const status = document.getElementById("status")!;
+  clearTimeout(statusTimer);
+  status.textContent = message;
+  statusTimer = setTimeout(() => {
+    status.textContent = "";
+  }, STATUS_DURATION_MS);
 }
