@@ -1,0 +1,65 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { addQuestion, answer, createGame, newPlayer, questionUrl, startGame } from "./helpers";
+
+// A11Y-02 : chaque page et chaque état qui change le DOM passent par axe-core,
+// dans les deux thèmes (A11Y-05).
+const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+async function violations(page: Page) {
+  return (await new AxeBuilder({ page }).withTags(TAGS).analyze()).violations;
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  test.describe(`thème ${scheme}`, () => {
+    test.use({ colorScheme: scheme });
+
+    test("axe : accueil", async ({ page }) => {
+      await page.goto("/");
+      await expect(page.getByRole("heading", { level: 1, name: "DevineQuoi" })).toBeVisible();
+      expect(await violations(page)).toEqual([]);
+    });
+
+    test("axe : organisateur (brouillon, démarrée, planche de QR)", async ({ page }) => {
+      const { admin } = await createGame(page);
+      expect(await violations(admin)).toEqual([]);
+      await addQuestion(admin, "Quel animal ?", ["Un chat", "Un chien"], { correct: 1 });
+      expect(await violations(admin)).toEqual([]);
+      await startGame(admin);
+      await admin.locator("details.link-block summary").first().click();
+      expect(await violations(admin)).toEqual([]);
+      await admin.click("text=Imprimer les QR codes");
+      await expect(admin.locator(".sheet svg")).toHaveCount(2);
+      expect(await violations(admin)).toEqual([]);
+    });
+
+    test("axe : joueur (pseudo, question, répondu, dévoilé, vue d'ensemble)", async ({ page, browser }) => {
+      const { admin } = await createGame(page);
+      await addQuestion(admin, "Quel animal ?", ["Un chat", "Un chien"], { correct: 1 });
+      await startGame(admin);
+      const player = await newPlayer(browser);
+      await player.emulateMedia({ colorScheme: scheme });
+      await player.goto(await questionUrl(admin, 0));
+      expect(await violations(player)).toEqual([]);
+      await player.fill('input[autocomplete="nickname"]', "Léa");
+      await player.click("text=Jouer");
+      await expect(player.getByText("Un chat", { exact: true })).toBeVisible();
+      expect(await violations(player)).toEqual([]);
+      await answer(player, "Un chien");
+      expect(await violations(player)).toEqual([]);
+      await admin.getByRole("button", { name: "Dévoiler", exact: true }).click();
+      await admin.click("text=Confirmer : dévoiler");
+      await expect(player.getByText("Bonne réponse !")).toBeVisible();
+      expect(await violations(player)).toEqual([]);
+      await player.click("text=Toutes les questions");
+      await expect(player.getByRole("heading", { name: "Les questions" })).toBeVisible();
+      expect(await violations(player)).toEqual([]);
+    });
+  });
+}
+
+test("axe : affichage adapté activé", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Affichage adapté/ }).click();
+  expect(await violations(page)).toEqual([]);
+});
