@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
-import { announce, h, replaceChildren } from "./dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { STATUS_DURATION_MS, announce, h, replaceChildren } from "./dom";
 
 describe("h", () => {
   it("crée l'élément avec ses attributs et ses enfants", () => {
@@ -42,9 +42,37 @@ describe("replaceChildren", () => {
 });
 
 describe("announce", () => {
-  it("écrit dans la région de statut", () => {
+  const status = () => document.getElementById("status")!.textContent;
+  beforeEach(() => {
     document.body.innerHTML = '<div id="status" role="status"></div>';
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+  });
+
+  it("écrit dans la région de statut", () => {
     announce("Dévoilé");
-    expect(document.getElementById("status")!.textContent).toBe("Dévoilé");
+    expect(status()).toBe("Dévoilé");
+  });
+
+  it("efface le message au bout de 6 secondes, ni avant ni après", () => {
+    announce("Dévoilé");
+    vi.advanceTimersByTime(STATUS_DURATION_MS - 1);
+    expect(status()).toBe("Dévoilé");
+    vi.advanceTimersByTime(1);
+    expect(status()).toBe("");
+    expect(STATUS_DURATION_MS).toBe(6000);
+  });
+
+  it("repart de zéro à chaque nouveau message", () => {
+    announce("Premier");
+    vi.advanceTimersByTime(4000);
+    announce("Second");
+    vi.advanceTimersByTime(4000);
+    expect(status()).toBe("Second");
+    vi.advanceTimersByTime(2000);
+    expect(status()).toBe("");
   });
 });
