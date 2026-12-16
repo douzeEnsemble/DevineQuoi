@@ -67,7 +67,16 @@ export type ClientMessage =
   | { type: "join"; playerId: string; name: string }
   | { type: "answer"; playerId: string; questionId: string; choice: number };
 
+// Premier message d'une connexion : dit qui parle. Le jeton d'organisateur est
+// vérifié par le serveur ; `playerId` est le secret du joueur (voir Player).
+export interface HelloMessage {
+  type: "hello";
+  playerId?: string;
+  adminToken?: string;
+}
+
 export type ErrorCode =
+  | "forbidden"
   | "invalid"
   | "started"
   | "not_started"

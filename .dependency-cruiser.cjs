@@ -15,8 +15,8 @@ module.exports = {
       name: "no-orphans",
       comment: "Un fichier que rien n'importe est du code mort : le supprimer (COV-05).",
       severity: "error",
-      // Exception : worker/index.ts est le point d'entrée du Worker (wrangler.json), importé par personne.
-      from: { orphan: true, pathNot: ["\\.d\\.ts$", "(^|/)\\.[^/]+\\.(js|cjs|mjs|ts)$", "\\.config\\.(js|cjs|mjs|ts)$", "^worker/index\\.ts$"] },
+      // Exceptions : worker/index.ts est le point d'entrée du Worker (wrangler.json), importé par personne ; worker/test/ contient le shim de « cloudflare:workers », importé seulement par l'alias de vitest.config.ts.
+      from: { orphan: true, pathNot: ["\\.d\\.ts$", "(^|/)\\.[^/]+\\.(js|cjs|mjs|ts)$", "\\.config\\.(js|cjs|mjs|ts)$", "^worker/index\\.ts$", "^worker/test/"] },
       to: {},
     },
     {

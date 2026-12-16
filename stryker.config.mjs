@@ -6,6 +6,10 @@
 // Exclus, comme de la couverture (vitest.config.ts) : shared/types.ts (types
 // seuls) et worker/gameRoom.ts (coque Durable Object, couverte par l'e2e).
 export const targets = {
+  'worker/ids.ts': ['worker/ids.test.ts'],
+  'worker/index.ts': ['worker/index.test.ts'],
+  'worker/push.ts': ['worker/push.test.ts'],
+  'worker/session.ts': ['worker/session.test.ts'],
   'worker/reducer.ts': ['worker/reducer.test.ts'],
   'worker/view.ts': ['worker/view.test.ts'],
 };
