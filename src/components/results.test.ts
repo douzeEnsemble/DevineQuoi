@@ -1,0 +1,35 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from "vitest";
+import { resultList } from "./results";
+
+describe("resultList", () => {
+  it("affiche chaque réponse avec son décompte et son pourcentage", () => {
+    const list = resultList(["Un chat", "Un chien"], [1, 3], { correct: null, mine: null });
+    expect(list.outerHTML).toBe(
+      '<ul class="results">' +
+        '<li class="result"><span class="result-label">Un chat</span><span class="result-bar" style="--w:25%" aria-hidden="true"></span><span class="result-count">1 (25 %)</span></li>' +
+        '<li class="result"><span class="result-label">Un chien</span><span class="result-bar" style="--w:75%" aria-hidden="true"></span><span class="result-count">3 (75 %)</span></li>' +
+        "</ul>",
+    );
+  });
+
+  it("dit la bonne réponse et la mienne en toutes lettres", () => {
+    const [first, second, third] = resultList(["A", "B", "C"], [0, 2, 0], { correct: 1, mine: 0 }).children;
+    expect(first.className).toBe("result is-mine");
+    expect(first.textContent).toBe("ATa réponse0 (0 %)");
+    expect(second.className).toBe("result is-correct");
+    expect(second.textContent).toBe("B✓ Bonne réponse2 (100 %)");
+    expect(third.className).toBe("result");
+  });
+
+  it("cumule les deux marques quand on a trouvé", () => {
+    const item = resultList(["A", "B"], [1, 0], { correct: 0, mine: 0 }).children[0];
+    expect(item.className).toBe("result is-correct is-mine");
+    expect(item.querySelectorAll(".badge")).toHaveLength(2);
+  });
+
+  it("n'affiche aucun pourcentage fantaisiste sans réponse", () => {
+    const list = resultList(["A", "B"], [0, 0], { correct: null, mine: null });
+    expect(list.textContent).toBe("A0 (0 %)B0 (0 %)");
+  });
+});

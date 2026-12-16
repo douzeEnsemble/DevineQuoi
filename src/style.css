@@ -1,0 +1,384 @@
+/* DevineQuoi : un intercalaire du classeur douzeEnsemble (voir Website/DESIGN.md).
+   Accent propre : l'ocre. Neutres, titres Bricolage Grotesque, carte à filet,
+   bouton pilule, réglages en coin : repris de la famille. */
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/fonts/bricolage-grotesque.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --accent: #c58a00;
+  --accent-ink: #8a5d00;
+  --on-accent: #ffffff;
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --text: #05131d;
+  --text-soft: #3d4650;
+  --text-pale: #6b7480;
+  --border: #d5d8dc;
+  --rule: #eef0f2;
+  --error: #b3261e;
+  --ring: #1d5fbf;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-pill: 2rem;
+  --display: "Bricolage Grotesque", sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --accent-ink: #d9a441;
+    --on-accent: #0f1419;
+    --bg: #0f1419;
+    --surface: #182029;
+    --text: #e8eaed;
+    --text-soft: #b4bac2;
+    --text-pale: #b4bac2;
+    --border: #3a424c;
+    --rule: #2a323b;
+    --error: #f2928b;
+    --ring: #8fb4f2;
+  }
+}
+
+:root[data-theme="dark"] {
+  --accent-ink: #d9a441;
+  --on-accent: #0f1419;
+  --bg: #0f1419;
+  --surface: #182029;
+  --text: #e8eaed;
+  --text-soft: #b4bac2;
+  --text-pale: #b4bac2;
+  --border: #3a424c;
+  --rule: #2a323b;
+  --error: #f2928b;
+  --ring: #8fb4f2;
+}
+
+/* Affichage adapté : texte plus grand, contraste renforcé, animations réduites. */
+:root[data-a11y] {
+  font-size: 118%;
+  --accent-ink: #6b4800;
+  --border: #5b636d;
+  --text-pale: var(--text-soft);
+}
+:root[data-a11y][data-theme="dark"] {
+  --accent-ink: #e6c27a;
+  --border: #9aa3ad;
+}
+:root[data-a11y] *,
+:root[data-a11y] *::before,
+:root[data-a11y] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 1rem/1.6 system-ui, sans-serif;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  line-height: 1.2;
+  margin: 0 0 0.75rem;
+}
+h1 {
+  font-size: clamp(1.6rem, 1.2rem + 2vw, 2.4rem);
+  font-weight: 800;
+  text-decoration: underline 0.35rem var(--accent);
+  text-underline-offset: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+h2 { font-size: 1.35rem; font-weight: 700; }
+h3 { font-size: 1.1rem; font-weight: 700; }
+
+a { color: var(--accent-ink); }
+code { word-break: break-all; }
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+main:focus { outline: none; }
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: -4rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 2px solid var(--accent-ink);
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.75rem;
+  z-index: 20;
+}
+.skip-link:focus { top: 0.5rem; }
+
+/* En-tête : monogramme dE (tuile à encre fixe, identique dans les deux thèmes). */
+.site-header {
+  padding: 0.75rem 1rem;
+}
+.monogram {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--text);
+  text-decoration: none;
+  font-family: var(--display);
+  font-weight: 800;
+}
+.monogram-tile {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-sm);
+  background: #14110f;
+  color: #fffdf9;
+  box-shadow: 0 0 0 1px var(--border);
+  font-size: 1.15rem;
+  letter-spacing: -0.06em;
+}
+.monogram-tile b { color: #fe8a18; }
+
+main {
+  flex: 1;
+  width: 100%;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 1rem 1rem 6rem;
+}
+
+.site-footer {
+  padding: 1rem;
+  color: var(--text-pale);
+  font-size: 0.85rem;
+}
+
+.lead { font-size: 1.1rem; color: var(--text-soft); }
+.kicker {
+  margin: 0 0 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-pale);
+}
+.hint { color: var(--text-pale); font-size: 0.9rem; margin: 0.5rem 0; }
+.error { color: var(--error); font-weight: 600; }
+.error:not(:empty)::before { content: "⚠ "; }
+.verdict { font-size: 1.15rem; font-weight: 700; }
+
+/* Carte à filet de couleur. */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 4px solid var(--accent);
+  border-radius: var(--radius-md);
+  padding: 1.25rem;
+  margin: 0 0 1.25rem;
+}
+.cards, .plain-list { list-style: none; margin: 0 0 1.25rem; padding: 0; }
+.cards > li { margin-bottom: 1rem; }
+.plain-list > li { margin: 0.5rem 0; }
+
+/* Boutons : pilule ; l'action principale est pleine. */
+.btn {
+  display: inline-block;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: 0.45em 1.1em;
+  min-height: 2.75rem;
+  cursor: pointer;
+  text-decoration: none;
+}
+.btn:hover { border-color: var(--accent-ink); }
+.btn.primary {
+  background: var(--accent-ink);
+  border-color: var(--accent-ink);
+  color: var(--on-accent);
+  padding: 0.6em 1.1em;
+}
+.btn.primary:hover { background: color-mix(in srgb, var(--accent-ink) 85%, var(--text)); }
+.btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn.round { width: 2.75rem; padding: 0; border-radius: 50%; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; align-items: center; }
+.nav-links { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-top: 1.5rem; }
+
+/* Formulaires. */
+label { display: block; font-weight: 600; margin: 0.75rem 0 0.25rem; }
+input[type="text"], textarea, select {
+  width: 100%;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.55rem 0.7rem;
+  min-height: 2.75rem;
+}
+fieldset { border: 1px solid var(--border); border-radius: var(--radius-md); margin: 0.75rem 0; padding: 0.75rem; }
+legend { font-weight: 700; padding: 0 0.4rem; }
+.inline-form { display: grid; gap: 0.25rem; margin: 0.5rem 0; }
+.inline-form .btn { justify-self: start; margin-top: 0.5rem; }
+.editor { border-top: 1px solid var(--rule); margin-top: 1.5rem; padding-top: 0.5rem; }
+.answer-row { display: grid; grid-template-columns: auto 1fr auto; gap: 0.5rem; align-items: center; margin: 0.4rem 0; }
+.answer-row input[type="radio"] { width: 1.4rem; height: 1.4rem; accent-color: var(--accent-ink); }
+.answer-row [hidden] { display: none; }
+
+/* Choix de réponse : grandes cibles tactiles. */
+.choice {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  font-weight: 500;
+  min-height: 3.25rem;
+  padding: 0.6rem 0.9rem;
+  margin: 0.5rem 0;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  cursor: pointer;
+}
+.choice:has(input:checked) { border-color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.choice input { width: 1.4rem; height: 1.4rem; accent-color: var(--accent-ink); }
+
+.badge {
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: var(--rule);
+  border-radius: var(--radius-pill);
+  padding: 0.15em 0.6em;
+}
+
+/* Répartition des réponses. */
+.results { list-style: none; margin: 1rem 0; padding: 0; }
+.result {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.15rem 0.75rem;
+  padding: 0.6rem 0.75rem;
+  margin: 0.5rem 0;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.result.is-correct { border-color: var(--accent-ink); }
+.result-label { font-weight: 600; }
+.result-count { text-align: right; font-variant-numeric: tabular-nums; }
+.result .badge { justify-self: start; grid-column: 1; }
+.result-bar {
+  grid-column: 1 / -1;
+  height: 0.5rem;
+  width: var(--w);
+  min-width: 2px;
+  background: var(--accent);
+  border-radius: var(--radius-pill);
+  transition: width 0.3s;
+}
+
+/* « Changer de joueur ». */
+.switcher { margin-top: 2rem; border-top: 1px solid var(--rule); padding-top: 1rem; }
+.switcher summary { cursor: pointer; font-weight: 600; min-height: 2.75rem; display: flex; align-items: center; }
+
+.link-block { margin: 1rem 0; }
+.link-block summary { cursor: pointer; font-weight: 600; min-height: 2.75rem; display: flex; align-items: center; }
+.qr { width: 11rem; max-width: 100%; margin: 0.5rem 0; background: #fff; border-radius: var(--radius-sm); padding: 0.4rem; }
+.qr svg { display: block; width: 100%; height: auto; }
+
+/* Message de statut : toujours dans le DOM (lecteurs d'écran), visible seulement quand il a du texte. */
+#status {
+  position: fixed;
+  left: 50%;
+  bottom: 4.5rem;
+  transform: translateX(-50%);
+  max-width: min(32rem, 92vw);
+  background: var(--surface);
+  color: var(--text);
+  border: 2px solid var(--accent-ink);
+  border-radius: var(--radius-md);
+  padding: 0.6rem 1rem;
+  z-index: 10;
+}
+#status:empty { display: none; }
+
+/* Réglages d'affichage en coin de page, à part de la navigation. */
+.prefs {
+  position: fixed;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  display: flex;
+  gap: 0.5rem;
+  z-index: 10;
+}
+.prefs .btn { background: var(--surface); font-family: var(--display); }
+.prefs .btn[aria-pressed="true"] { border-color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 15%, var(--surface)); }
+
+.pwa-banner {
+  position: fixed;
+  left: 0.75rem;
+  right: 0.75rem;
+  top: 0.75rem;
+  z-index: 15;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  background: var(--surface);
+  border: 2px solid var(--accent-ink);
+  border-radius: var(--radius-md);
+  padding: 0.6rem 1rem;
+}
+.pwa-banner[hidden] { display: none; }
+
+/* Planche de QR codes. */
+.sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 1rem; }
+.qr-card { margin: 0; padding: 0.75rem; border: 2px dashed var(--border); border-radius: var(--radius-md); break-inside: avoid; text-align: center; }
+.qr-card .qr { margin: 0 auto 0.5rem; }
+.qr-card figcaption { font-size: 0.95rem; }
+
+@media print {
+  body { background: #fff; color: #000; display: block; }
+  .site-header, .site-footer, .prefs, #status, .pwa-banner, .skip-link, .no-print { display: none !important; }
+  main { max-width: none; padding: 0; }
+  .qr-card { border-color: #000; }
+}

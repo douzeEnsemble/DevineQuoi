@@ -1,7 +1,6 @@
 /** @type {import('dependency-cruiser').IConfiguration} */
 // Règles d'architecture exécutables (ARCH-01…03), lancées par `npm run lint`.
 // Prérequis : @swc/core en devDependency (sans lui, TypeScript 7 n'est pas lu : 0 module analysé).
-// Le dossier src/ (client) s'ajoute ici avec ses règles à l'étape 7 du plan.
 module.exports = {
   forbidden: [
     {
@@ -15,8 +14,8 @@ module.exports = {
       name: "no-orphans",
       comment: "Un fichier que rien n'importe est du code mort : le supprimer (COV-05).",
       severity: "error",
-      // Exceptions : worker/index.ts est le point d'entrée du Worker (wrangler.json), importé par personne ; worker/test/ contient le shim de « cloudflare:workers », importé seulement par l'alias de vitest.config.ts.
-      from: { orphan: true, pathNot: ["\\.d\\.ts$", "(^|/)\\.[^/]+\\.(js|cjs|mjs|ts)$", "\\.config\\.(js|cjs|mjs|ts)$", "^worker/index\\.ts$", "^worker/test/"] },
+      // Exceptions : worker/index.ts est le point d'entrée du Worker (wrangler.json), importé par personne ; worker/test/ contient le shim de « cloudflare:workers », importé seulement par l'alias de vitest.config.ts ; src/main.ts est le point d'entrée du client (index.html) ; src/test/ contient le shim de « virtual:pwa-register » et les aides de test.
+      from: { orphan: true, pathNot: ["\\.d\\.ts$", "(^|/)\\.[^/]+\\.(js|cjs|mjs|ts)$", "\\.config\\.(js|cjs|mjs|ts)$", "^worker/index\\.ts$", "^worker/test/", "^src/main\\.ts$", "^src/test/"] },
       to: {},
     },
     {
@@ -32,6 +31,20 @@ module.exports = {
       severity: "error",
       from: { path: "^worker/" },
       to: { path: "^src/" },
+    },
+    {
+      name: "client-not-worker",
+      comment: "Le client ne dépend que de shared/ ; il parle au worker par le réseau.",
+      severity: "error",
+      from: { path: "^src/" },
+      to: { path: "^worker/" },
+    },
+    {
+      name: "lib-is-pure",
+      comment: "src/lib/ est la logique pure : elle n'importe pas l'interface (composants, vues).",
+      severity: "error",
+      from: { path: "^src/lib/" },
+      to: { path: "^src/(components|views)/" },
     },
   ],
   options: {

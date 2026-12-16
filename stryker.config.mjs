@@ -4,13 +4,48 @@
 // ces tests-là pour chaque mutant, au lieu de toute la suite.
 //
 // Exclus, comme de la couverture (vitest.config.ts) : shared/types.ts (types
-// seuls) et worker/gameRoom.ts (coque Durable Object, couverte par l'e2e).
+// seuls), worker/gameRoom.ts (coque Durable Object, couverte par l'e2e) et
+// src/lib/pushBrowser.ts (colle sur les API du navigateur).
 export const targets = {
+  'src/components/confirmButton.ts': ['src/components/confirmButton.test.ts'],
+  'src/components/notifyPanel.ts': ['src/components/notifyPanel.test.ts'],
+  'src/components/playerSwitcher.ts': ['src/components/playerSwitcher.test.ts'],
+  'src/components/prefs.ts': ['src/components/prefs.test.ts'],
+  'src/components/profileForm.ts': ['src/components/profileForm.test.ts'],
+  'src/components/pwaBanner.ts': ['src/components/pwaBanner.test.ts'],
+  'src/components/qrBlock.ts': ['src/components/qrBlock.test.ts'],
+  'src/components/questionEditor.ts': ['src/components/questionEditor.test.ts'],
+  'src/components/results.ts': ['src/components/results.test.ts'],
+  'src/lib/accessibilityPreference.ts': ['src/lib/accessibilityPreference.test.ts'],
+  'src/lib/api.ts': ['src/lib/api.test.ts'],
+  'src/lib/appVersion.ts': ['src/lib/appVersion.test.ts'],
+  'src/lib/connection.ts': ['src/lib/connection.test.ts'],
+  'src/lib/dom.ts': ['src/lib/dom.test.ts'],
+  'src/lib/errors.ts': ['src/lib/errors.test.ts'],
+  'src/lib/games.ts': ['src/lib/games.test.ts'],
+  'src/lib/id.ts': ['src/lib/id.test.ts'],
+  'src/lib/percent.ts': ['src/lib/percent.test.ts'],
+  'src/lib/playerSession.ts': ['src/lib/playerSession.test.ts'],
+  'src/lib/profiles.ts': ['src/lib/profiles.test.ts'],
+  'src/lib/push.ts': ['src/lib/push.test.ts'],
+  'src/lib/qr.ts': ['src/lib/qr.test.ts'],
+  'src/lib/route.ts': ['src/lib/route.test.ts'],
+  'src/lib/storage.ts': ['src/lib/storage.test.ts'],
+  'src/lib/syncWorker.ts': ['src/lib/syncWorker.test.ts'],
+  'src/lib/theme.ts': ['src/lib/theme.test.ts'],
+  'src/lib/updatePrompt.ts': ['src/lib/updatePrompt.test.ts'],
+  'src/main.ts': ['src/main.test.ts'],
+  'src/views/admin.ts': ['src/views/admin.test.ts'],
+  'src/views/game.ts': ['src/views/game.test.ts'],
+  'src/views/home.ts': ['src/views/home.test.ts'],
+  'src/views/playerPage.ts': ['src/views/playerPage.test.ts'],
+  'src/views/print.ts': ['src/views/print.test.ts'],
+  'src/views/question.ts': ['src/views/question.test.ts'],
   'worker/ids.ts': ['worker/ids.test.ts'],
   'worker/index.ts': ['worker/index.test.ts'],
   'worker/push.ts': ['worker/push.test.ts'],
-  'worker/session.ts': ['worker/session.test.ts'],
   'worker/reducer.ts': ['worker/reducer.test.ts'],
+  'worker/session.ts': ['worker/session.test.ts'],
   'worker/view.ts': ['worker/view.test.ts'],
 };
 

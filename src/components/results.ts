@@ -1,0 +1,30 @@
+import { percent } from "../lib/percent";
+import { h } from "../lib/dom";
+
+export interface ResultOptions {
+  correct: number | null;
+  // Ma réponse (côté joueur) ; null côté organisateur.
+  mine: number | null;
+}
+
+// Répartition des réponses. La bonne réponse et la mienne sont dites en
+// toutes lettres : jamais la couleur seule (A11Y-05).
+export function resultList(answers: string[], counts: number[], { correct, mine }: ResultOptions): HTMLElement {
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  return h(
+    "ul",
+    { class: "results" },
+    ...answers.map((answer, index) => {
+      const share = percent(counts[index], total);
+      return h(
+        "li",
+        { class: `result${index === correct ? " is-correct" : ""}${index === mine ? " is-mine" : ""}` },
+        h("span", { class: "result-label" }, answer),
+        index === correct && h("span", { class: "badge" }, "✓ Bonne réponse"),
+        index === mine && h("span", { class: "badge" }, "Ta réponse"),
+        h("span", { class: "result-bar", style: `--w:${share}%`, "aria-hidden": "true" }),
+        h("span", { class: "result-count" }, `${counts[index]} (${share} %)`),
+      );
+    }),
+  );
+}
