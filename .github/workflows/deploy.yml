@@ -1,0 +1,85 @@
+name: Déploiement Cloudflare
+
+on:
+  # Se déclenche à la fin du workflow CI plutôt que sur push directement :
+  # garantit qu'on ne déploie jamais un commit sur lequel lint/typecheck/
+  # tests/build ont échoué, y compris en cas de push direct sur main qui
+  # contournerait une éventuelle protection de branche basée sur les PR.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write # write (et non read) : le tag de déploiement ci-dessous doit pouvoir pousser
+  actions: read # attendre la release du commit (VER-09)
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: cloudflare
+      # Optionnel : réglable dans Settings → Secrets and variables → Actions
+      # → Variables une fois l'URL *.workers.dev connue. Absente = pas d'URL affichée dans l'onglet Environments, et
+      # la vérification post-déploiement ci-dessous est sautée.
+      url: ${{ vars.DEPLOY_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # tags complets : version affichée (VER-09)
+          # Le SHA exact qui a passé la CI, pas juste « la HEAD actuelle de
+          # main » qui a pu bouger entre-temps si des pushes s'enchaînent.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      # Le tag de release est créé par release.yml, en parallèle de la CI : on attend
+      # sa fin et on récupère les tags avant de construire (VER-09).
+      - name: Attendre la release du commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: sh .github/scripts/wait-release.sh "${{ github.event.workflow_run.head_sha || github.sha }}"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Vérification post-déploiement
+        if: vars.DEPLOY_URL != ''
+        run: |
+          set -euo pipefail
+          base="${{ vars.DEPLOY_URL }}"
+
+          # Code au format valide mais quasi certainement jamais attribué :
+          # confirme que le Worker et le binding Durable Object répondent, en
+          # lecture seule (aucune partie créée). Le Worker ne sert pas la page
+          # d'accueil : elle est sur GitHub Pages (pages.yml).
+          api_code=$(curl -sS -o /dev/null -w '%{http_code}' "$base/api/games/AAAAAA")
+          if [ "$api_code" != "404" ]; then
+            echo "::error::L'API répond avec le code $api_code au lieu de 404 attendu."
+            exit 1
+          fi
+
+          # Le pré-vol CORS doit autoriser POST : sans cela, le client sur Pages ne peut rien créer (CD-05).
+          allow=$(curl -sS -i -X OPTIONS "$base/api/games" | tr -d '\r' | grep -i '^access-control-allow-methods:' || true)
+          case "$allow" in *POST*) ;; *) echo "::error::CORS : POST absent de allow-methods ($allow)."; exit 1;; esac
+
+          echo "OK (API $api_code, CORS $allow)."
+
+      - name: Tag de déploiement (pour repérer/rollback une version)
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          tag="deploy-${{ github.run_number }}"
+          git tag -a "$tag" -m "Déploiement Cloudflare (run ${{ github.run_id }})"
+          git push origin "$tag"
