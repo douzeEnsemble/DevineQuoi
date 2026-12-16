@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ClientMessage } from "../../shared/types";
 import { ownedGames } from "../lib/games";
 import { fakeConnection } from "../test/fakeConnection";
 import { adminQuestion, adminView, playerView } from "../test/factories";
@@ -19,8 +20,14 @@ beforeEach(() => {
 });
 afterEach(() => localStorage.clear());
 
+// Chaque page montée écoute « beforeunload » : on les démonte toutes entre deux tests.
+const mounted: Array<() => void> = [];
+afterEach(() => mounted.splice(0).forEach((stop) => stop()));
+
 function mount() {
-  return mountAdmin(root, "ABC123", TOKEN, { navigate: vi.fn(), connect });
+  const stop = mountAdmin(root, "ABC123", TOKEN, { navigate: vi.fn(), connect });
+  mounted.push(stop);
+  return stop;
 }
 const body = () => root.querySelector(".page-body")!;
 const button = (label: string) => Array.from(body().querySelectorAll("button")).find((b) => b.textContent === label) as HTMLButtonElement;
@@ -70,9 +77,12 @@ describe("connexion", () => {
     connection.emitView(adminView({ title: "Ma soirée" }));
     expect(ownedGames()).toEqual([{ code: "ABC123", token: TOKEN, title: "Ma soirée" }]);
     expect(document.title).toBe("Ma soirée · Organiser · DevineQuoi");
-    const owner = body().querySelector("details:last-child")!;
-    expect(owner.querySelector("summary")!.textContent).toBe("Ton lien d'organisateur");
+    const owner = body().querySelector(".owner-link")!;
+    expect(owner.querySelector("h2")!.textContent).toBe("Ton lien d'organisateur");
     expect(owner.textContent).toContain("Garde cette adresse : c'est la seule clé de la partie.");
+    expect(owner.querySelector("code")!.textContent).toBe(`${location.origin}${location.pathname}#/admin/ABC123/${TOKEN}`);
+    expect(owner.querySelector("details")).toBeNull();
+    expect(body().children[1]).toBe(owner);
   });
 });
 
@@ -81,7 +91,7 @@ describe("brouillon", () => {
     mount();
     connection.emitView(adminView());
     expect(body().querySelector("h1")!.textContent).toBe("Rallye");
-    expect(body().querySelector("h2")!.textContent).toBe("Questions (0)");
+    expect(texts("h2")).toEqual(["Ton lien d'organisateur", "Questions (0)"]);
     expect(button("Démarrer la partie")).toBeUndefined();
     expect(body().textContent).toContain("Ajoute au moins une question pour pouvoir démarrer.");
     expect(body().querySelector("form.editor")).not.toBeNull();
@@ -101,7 +111,7 @@ describe("brouillon", () => {
   it("liste les questions avec leur bonne réponse", () => {
     mount();
     connection.emitView(adminView({ questions: [adminQuestion(), adminQuestion({ id: "q2abcd9z", text: "Sondage ?", kind: "poll", correct: null })] }));
-    expect(body().querySelector("h2")!.textContent).toBe("Questions (2)");
+    expect(texts("h2")).toEqual(["Ton lien d'organisateur", "Questions (2)"]);
     const cards = body().querySelectorAll("ol.cards > li");
     expect(cards).toHaveLength(2);
     expect(cards[0].querySelector("p")!.textContent).toBe("Que voit-on ? Quiz");
@@ -123,7 +133,7 @@ describe("brouillon", () => {
     form.dispatchEvent(new Event("submit", { cancelable: true }));
     expect(connection.send).toHaveBeenCalledExactlyOnceWith({
       type: "addQuestion",
-      question: { id: expect.stringMatching(/^[a-z0-9]{8}$/), text: "Q ?", kind: "quiz", answers: ["A", "B"], correct: 0 },
+      question: { id: expect.stringMatching(/^[a-z0-9]{8}$/), text: "Q ?", kind: "quiz", answers: ["A", "B"], correct: 0, shuffle: false },
     });
   });
 
@@ -135,7 +145,7 @@ describe("brouillon", () => {
     body().querySelector("form.editor")!.dispatchEvent(new Event("submit", { cancelable: true }));
     expect(connection.send).toHaveBeenCalledExactlyOnceWith({
       type: "updateQuestion",
-      question: { id: "q1abcd9z", text: "Que voit-on ?", kind: "quiz", answers: ["Un chat", "Un chien"], correct: 1 },
+      question: { id: "q1abcd9z", text: "Que voit-on ?", kind: "quiz", answers: ["Un chat", "Un chien"], correct: 1, shuffle: false },
     });
   });
 
@@ -243,7 +253,7 @@ describe("partie démarrée", () => {
     mount();
     connection.emitView(started());
     const blocks = body().querySelectorAll("details.link-block");
-    expect(blocks).toHaveLength(5);
+    expect(blocks).toHaveLength(4);
     expect(blocks[0].querySelector("summary")!.textContent).toBe("Lien et QR code de la partie");
     expect(blocks[0].querySelector("code")!.textContent).toBe(`${location.origin}${location.pathname}#/p/ABC123`);
     expect(blocks[1].querySelector("code")!.textContent).toBe(`${location.origin}${location.pathname}#/q/ABC123/q1abcd9z`);
@@ -272,11 +282,11 @@ describe("structure", () => {
   it("a une structure exacte en brouillon et en partie", () => {
     mount();
     connection.emitView(adminView({ questions: [adminQuestion(), adminQuestion({ id: "q2abcd9z", text: "Sondage ?", kind: "poll", correct: null })] }));
-    expect(html()).toMatchInlineSnapshot(`"<h1>Rallye</h1><form class="inline-form"><label for="title">Titre de la partie</label><input id="title" type="text" maxlength="80" value="Rallye" required=""><button type="submit" class="btn">Renommer</button></form><p class="hint">Une fois la partie démarrée, les questions ne se modifient plus.</p><h2>Questions (2)</h2><ol class="cards"><li class="card"><p><strong>Que voit-on ?</strong> <span class="badge">Quiz</span></p><ul><li>Un chat</li><li>Un chien ✓ (bonne réponse)</li></ul><div class="actions"><button type="button" class="btn">Modifier</button><button type="button" class="btn">Supprimer</button></div></li><li class="card"><p><strong>Sondage ?</strong> <span class="badge">Sondage</span></p><ul><li>Un chat</li><li>Un chien</li></ul><div class="actions"><button type="button" class="btn">Modifier</button><button type="button" class="btn">Supprimer</button></div></li></ol><form class="editor" novalidate=""><h3>Nouvelle question</h3><label for="q-text">Question</label><textarea id="q-text" rows="2" maxlength="200" required=""></textarea><label for="q-kind">Type</label><select id="q-kind"><option value="quiz">Quiz (une bonne réponse)</option><option value="poll">Sondage (pas de bonne réponse)</option></select><fieldset><legend>Réponses proposées</legend><div class="answer-rows"><div class="answer-row"><input type="radio" name="q-correct" aria-label="La réponse 1 est la bonne" checked=""><input type="text" aria-label="Réponse 1" maxlength="80" value=""><button type="button" class="btn" aria-label="Retirer la réponse 1" disabled="">✕</button></div><div class="answer-row"><input type="radio" name="q-correct" aria-label="La réponse 2 est la bonne"><input type="text" aria-label="Réponse 2" maxlength="80" value=""><button type="button" class="btn" aria-label="Retirer la réponse 2" disabled="">✕</button></div></div><button type="button" class="btn">Ajouter une réponse</button></fieldset><p class="error" role="alert"></p><div class="actions"><button type="submit" class="btn primary">Ajouter la question</button><button type="button" class="btn" hidden="">Annuler</button></div></form><button type="button" class="btn primary">Démarrer la partie</button><p><a href="#/print/ABC123/ttttttttttttttttttttttttttttttttttttttttttt">Imprimer les QR codes</a></p><details class="link-block"><summary>Ton lien d'organisateur</summary><p>Garde cette adresse : c'est la seule clé de la partie. Qui la possède peut tout modifier.</p><button type="button" class="btn">Copier le lien d'organisateur</button></details>"`);
+    expect(html()).toMatchInlineSnapshot(`"<h1>Rallye</h1><section class="owner-link"><h2>Ton lien d'organisateur</h2><p class="hint">Garde cette adresse : c'est la seule clé de la partie. Qui la possède peut tout modifier.</p><p><code>http://localhost:3000/#/admin/ABC123/ttttttttttttttttttttttttttttttttttttttttttt</code></p><button type="button" class="btn">Copier le lien d'organisateur</button></section><form class="inline-form"><label for="title">Titre de la partie</label><input id="title" type="text" maxlength="80" value="Rallye" required=""><button type="submit" class="btn">Renommer</button></form><p class="hint">Une fois la partie démarrée, les questions ne se modifient plus.</p><h2>Questions (2)</h2><ol class="cards"><li class="card"><p><strong>Que voit-on ?</strong> <span class="badge">Quiz</span></p><ul><li>Un chat</li><li>Un chien ✓ (bonne réponse)</li></ul><div class="actions"><button type="button" class="btn">Modifier</button><button type="button" class="btn">Copier</button><button type="button" class="btn">Supprimer</button></div></li><li class="card"><p><strong>Sondage ?</strong> <span class="badge">Sondage</span></p><ul><li>Un chat</li><li>Un chien</li></ul><div class="actions"><button type="button" class="btn">Modifier</button><button type="button" class="btn">Copier</button><button type="button" class="btn">Supprimer</button></div></li></ol><div class="editor-wrap"><button type="button" class="btn">Ajouter une question</button><form class="editor" novalidate="" hidden=""><h3>Nouvelle question</h3><label for="q-text">Question</label><textarea id="q-text" rows="2" maxlength="200" required=""></textarea><label for="q-kind">Type</label><select id="q-kind"><option value="quiz">Quiz (une bonne réponse)</option><option value="poll">Sondage (pas de bonne réponse)</option></select><fieldset><legend>Réponses proposées</legend><div class="answer-rows"><div class="answer-row"><input type="radio" name="q-correct" aria-label="La réponse 1 est la bonne" checked=""><input type="text" aria-label="Réponse 1" maxlength="80" value=""><button type="button" class="btn" aria-label="Retirer la réponse 1" disabled="">✕</button></div><div class="answer-row"><input type="radio" name="q-correct" aria-label="La réponse 2 est la bonne"><input type="text" aria-label="Réponse 2" maxlength="80" value=""><button type="button" class="btn" aria-label="Retirer la réponse 2" disabled="">✕</button></div></div><button type="button" class="btn">Ajouter une réponse</button></fieldset><label class="check" for="q-shuffle"><input id="q-shuffle" type="checkbox"><span>Mélanger l'ordre des réponses, différemment pour chaque joueur</span></label><p class="warning" role="status"></p><p class="error" role="alert"></p><div class="actions"><button type="submit" class="btn primary">Ajouter la question</button><button type="button" class="btn">Annuler</button></div></form></div><button type="button" class="btn primary">Démarrer la partie</button><p><a href="#/print/ABC123/ttttttttttttttttttttttttttttttttttttttttttt">Imprimer les QR codes</a></p>"`);
     connection.emitView(adminView({ started: true, leaderboardOpen: true, questions: [adminQuestion({ counts: [1, 0], answered: 1 })], players: [{ name: "Léa", answered: 1 }], leaderboard: [{ name: "Léa", points: 1 }] }));
-    expect(html()).toMatchInlineSnapshot(`"<h1>Rallye</h1><div class="actions"><button type="button" class="btn">Tout dévoiler</button><span class="badge">Classement ouvert aux joueurs</span><a class="btn" href="#/print/ABC123/ttttttttttttttttttttttttttttttttttttttttttt">Imprimer les QR codes</a></div><details class="link-block"><summary>Lien et QR code de la partie</summary><div class="qr"></div><p><code>http://localhost:3000/#/p/ABC123</code></p><button type="button" class="btn">Copier le lien</button></details><h2>Questions</h2><ol class="cards"><li class="card"><h3>Que voit-on ?</h3><p><span class="badge">Quiz</span> <span class="badge">Réponses ouvertes</span> 1 réponse</p><ul class="results"><li class="result"><span class="result-label">Un chat</span><span class="result-bar" style="--w:100%" aria-hidden="true"></span><span class="result-count">1 (100 %)</span></li><li class="result is-correct"><span class="result-label">Un chien</span><span class="badge">✓ Bonne réponse</span><span class="result-bar" style="--w:0%" aria-hidden="true"></span><span class="result-count">0 (0 %)</span></li></ul><div class="actions"><button type="button" class="btn">Clore les réponses</button><button type="button" class="btn primary">Dévoiler</button></div><details class="link-block"><summary>Lien et QR code de la question</summary><div class="qr"></div><p><code>http://localhost:3000/#/q/ABC123/q1abcd9z</code></p><button type="button" class="btn">Copier le lien</button></details></li></ol><h2>Joueurs (1)</h2><ul class="plain-list"><li>Léa · 1 réponse <button type="button" class="btn">Exclure</button></li></ul><h2>Classement</h2><ol><li>Léa : 1</li></ol><details class="link-block"><summary>Ton lien d'organisateur</summary><p>Garde cette adresse : c'est la seule clé de la partie. Qui la possède peut tout modifier.</p><button type="button" class="btn">Copier le lien d'organisateur</button></details>"`);
+    expect(html()).toMatchInlineSnapshot(`"<h1>Rallye</h1><section class="owner-link"><h2>Ton lien d'organisateur</h2><p class="hint">Garde cette adresse : c'est la seule clé de la partie. Qui la possède peut tout modifier.</p><p><code>http://localhost:3000/#/admin/ABC123/ttttttttttttttttttttttttttttttttttttttttttt</code></p><button type="button" class="btn">Copier le lien d'organisateur</button></section><div class="actions"><button type="button" class="btn">Tout dévoiler</button><span class="badge">Classement ouvert aux joueurs</span><a class="btn" href="#/print/ABC123/ttttttttttttttttttttttttttttttttttttttttttt">Imprimer les QR codes</a></div><details class="link-block"><summary>Lien et QR code de la partie</summary><div class="qr"></div><p><code>http://localhost:3000/#/p/ABC123</code></p><button type="button" class="btn">Copier le lien</button></details><h2>Questions</h2><ol class="cards"><li class="card"><h3>Que voit-on ?</h3><p><span class="badge">Quiz</span> <span class="badge">Réponses ouvertes</span> 1 réponse</p><ul class="results"><li class="result"><span class="result-label">Un chat</span><span class="result-bar" style="--w:100%" aria-hidden="true"></span><span class="result-count">1 (100 %)</span></li><li class="result is-correct"><span class="result-label">Un chien</span><span class="badge">✓ Bonne réponse</span><span class="result-bar" style="--w:0%" aria-hidden="true"></span><span class="result-count">0 (0 %)</span></li></ul><div class="actions"><button type="button" class="btn">Clore les réponses</button><button type="button" class="btn primary">Dévoiler</button></div><details class="link-block"><summary>Lien et QR code de la question</summary><div class="qr"></div><p><code>http://localhost:3000/#/q/ABC123/q1abcd9z</code></p><button type="button" class="btn">Copier le lien</button></details></li></ol><h2>Joueurs (1)</h2><ul class="plain-list"><li>Léa · 1 réponse <button type="button" class="btn">Exclure</button></li></ul><h2>Classement</h2><ol><li>Léa : 1</li></ol>"`);
     connection.emitView(adminView({ started: true }));
-    expect(html()).toMatchInlineSnapshot(`"<h1>Rallye</h1><div class="actions"><button type="button" class="btn">Tout dévoiler</button><button type="button" class="btn">Ouvrir le classement</button><a class="btn" href="#/print/ABC123/ttttttttttttttttttttttttttttttttttttttttttt">Imprimer les QR codes</a></div><details class="link-block"><summary>Lien et QR code de la partie</summary><div class="qr"></div><p><code>http://localhost:3000/#/p/ABC123</code></p><button type="button" class="btn">Copier le lien</button></details><h2>Questions</h2><ol class="cards"></ol><h2>Joueurs (0)</h2><p class="hint">Personne n'a encore rejoint la partie.</p><h2>Classement</h2><p class="hint">Aucun joueur pour l'instant.</p><details class="link-block"><summary>Ton lien d'organisateur</summary><p>Garde cette adresse : c'est la seule clé de la partie. Qui la possède peut tout modifier.</p><button type="button" class="btn">Copier le lien d'organisateur</button></details>"`);
+    expect(html()).toMatchInlineSnapshot(`"<h1>Rallye</h1><section class="owner-link"><h2>Ton lien d'organisateur</h2><p class="hint">Garde cette adresse : c'est la seule clé de la partie. Qui la possède peut tout modifier.</p><p><code>http://localhost:3000/#/admin/ABC123/ttttttttttttttttttttttttttttttttttttttttttt</code></p><button type="button" class="btn">Copier le lien d'organisateur</button></section><div class="actions"><button type="button" class="btn">Tout dévoiler</button><button type="button" class="btn">Ouvrir le classement</button><a class="btn" href="#/print/ABC123/ttttttttttttttttttttttttttttttttttttttttttt">Imprimer les QR codes</a></div><details class="link-block"><summary>Lien et QR code de la partie</summary><div class="qr"></div><p><code>http://localhost:3000/#/p/ABC123</code></p><button type="button" class="btn">Copier le lien</button></details><h2>Questions</h2><ol class="cards"></ol><h2>Joueurs (0)</h2><p class="hint">Personne n'a encore rejoint la partie.</p><h2>Classement</h2><p class="hint">Aucun joueur pour l'instant.</p>"`);
   });
 });
 
@@ -288,7 +298,7 @@ describe("pages d'erreur et lien d'organisateur", () => {
     connection.emitGone();
     expect(body().innerHTML).toMatchInlineSnapshot(`"<h1>Partie introuvable</h1><p>Elle a peut-être été supprimée (les parties disparaissent 30 jours après leur dernière activité).</p><a href="#/">Retour à l'accueil</a>"`);
     connection.emitView(adminView());
-    expect(root.innerHTML.replace(/profile-name-\d+/g, "N")).toMatchInlineSnapshot(`"<div class="page-body"><h1>Rallye</h1><form class="inline-form"><label for="title">Titre de la partie</label><input id="title" type="text" maxlength="80" value="Rallye" required=""><button type="submit" class="btn">Renommer</button></form><p class="hint">Une fois la partie démarrée, les questions ne se modifient plus.</p><h2>Questions (0)</h2><ol class="cards"></ol><form class="editor" novalidate=""><h3>Nouvelle question</h3><label for="q-text">Question</label><textarea id="q-text" rows="2" maxlength="200" required=""></textarea><label for="q-kind">Type</label><select id="q-kind"><option value="quiz">Quiz (une bonne réponse)</option><option value="poll">Sondage (pas de bonne réponse)</option></select><fieldset><legend>Réponses proposées</legend><div class="answer-rows"><div class="answer-row"><input type="radio" name="q-correct" aria-label="La réponse 1 est la bonne" checked=""><input type="text" aria-label="Réponse 1" maxlength="80" value=""><button type="button" class="btn" aria-label="Retirer la réponse 1" disabled="">✕</button></div><div class="answer-row"><input type="radio" name="q-correct" aria-label="La réponse 2 est la bonne"><input type="text" aria-label="Réponse 2" maxlength="80" value=""><button type="button" class="btn" aria-label="Retirer la réponse 2" disabled="">✕</button></div></div><button type="button" class="btn">Ajouter une réponse</button></fieldset><p class="error" role="alert"></p><div class="actions"><button type="submit" class="btn primary">Ajouter la question</button><button type="button" class="btn" hidden="">Annuler</button></div></form><p class="hint">Ajoute au moins une question pour pouvoir démarrer.</p><p><a href="#/print/ABC123/ttttttttttttttttttttttttttttttttttttttttttt">Imprimer les QR codes</a></p><details class="link-block"><summary>Ton lien d'organisateur</summary><p>Garde cette adresse : c'est la seule clé de la partie. Qui la possède peut tout modifier.</p><button type="button" class="btn">Copier le lien d'organisateur</button></details></div><p class="error" role="alert"></p><p class="hint" role="status"></p>"`);
+    expect(root.innerHTML.replace(/profile-name-\d+/g, "N")).toMatchInlineSnapshot(`"<div class="page-body"><h1>Rallye</h1><section class="owner-link"><h2>Ton lien d'organisateur</h2><p class="hint">Garde cette adresse : c'est la seule clé de la partie. Qui la possède peut tout modifier.</p><p><code>http://localhost:3000/#/admin/ABC123/ttttttttttttttttttttttttttttttttttttttttttt</code></p><button type="button" class="btn">Copier le lien d'organisateur</button></section><form class="inline-form"><label for="title">Titre de la partie</label><input id="title" type="text" maxlength="80" value="Rallye" required=""><button type="submit" class="btn">Renommer</button></form><p class="hint">Une fois la partie démarrée, les questions ne se modifient plus.</p><h2>Questions (0)</h2><ol class="cards"></ol><div class="editor-wrap"><button type="button" class="btn" hidden="">Ajouter une question</button><form class="editor" novalidate=""><h3>Nouvelle question</h3><label for="q-text">Question</label><textarea id="q-text" rows="2" maxlength="200" required=""></textarea><label for="q-kind">Type</label><select id="q-kind"><option value="quiz">Quiz (une bonne réponse)</option><option value="poll">Sondage (pas de bonne réponse)</option></select><fieldset><legend>Réponses proposées</legend><div class="answer-rows"><div class="answer-row"><input type="radio" name="q-correct" aria-label="La réponse 1 est la bonne" checked=""><input type="text" aria-label="Réponse 1" maxlength="80" value=""><button type="button" class="btn" aria-label="Retirer la réponse 1" disabled="">✕</button></div><div class="answer-row"><input type="radio" name="q-correct" aria-label="La réponse 2 est la bonne"><input type="text" aria-label="Réponse 2" maxlength="80" value=""><button type="button" class="btn" aria-label="Retirer la réponse 2" disabled="">✕</button></div></div><button type="button" class="btn">Ajouter une réponse</button></fieldset><label class="check" for="q-shuffle"><input id="q-shuffle" type="checkbox"><span>Mélanger l'ordre des réponses, différemment pour chaque joueur</span></label><p class="warning" role="status"></p><p class="error" role="alert"></p><div class="actions"><button type="submit" class="btn primary">Ajouter la question</button><button type="button" class="btn">Annuler</button></div></form></div><p class="hint">Ajoute au moins une question pour pouvoir démarrer.</p><p><a href="#/print/ABC123/ttttttttttttttttttttttttttttttttttttttttttt">Imprimer les QR codes</a></p></div><p class="error" role="alert"></p><p class="hint" role="status"></p>"`);
   });
 
   it("copie le lien d'organisateur complet", async () => {
@@ -300,5 +310,107 @@ describe("pages d'erreur et lien d'organisateur", () => {
     copy.click();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(writeText).toHaveBeenCalledExactlyOnceWith(`${location.origin}${location.pathname}#/admin/ABC123/${TOKEN}`);
+  });
+});
+
+describe("lien d'organisateur", () => {
+  it("reste visible en partie démarrée, sous le titre, et se copie", () => {
+    mount();
+    connection.emitView(adminView({ started: true, questions: [adminQuestion()] }));
+    const owner = body().querySelector(".owner-link")!;
+    expect(body().children[1]).toBe(owner);
+    expect(owner.querySelector("code")!.textContent).toContain(`#/admin/ABC123/${TOKEN}`);
+    expect(button("Copier le lien d'organisateur")).toBeDefined();
+  });
+});
+
+const sentQuestion = () => (connection.send.mock.calls[0][0] as Extract<ClientMessage, { type: "addQuestion" }>).question;
+
+describe("copier une question", () => {
+  it("ajoute une copie sous un nouvel identifiant, réponses et réglages compris", () => {
+    mount();
+    connection.emitView(adminView({ questions: [adminQuestion({ text: "Sondage ?", kind: "poll", correct: null, answers: ["A", "B", "C"], shuffle: true })] }));
+    button("Copier").click();
+    expect(connection.send).toHaveBeenCalledExactlyOnceWith({
+      type: "addQuestion",
+      question: { id: expect.stringMatching(/^[a-z0-9]{8}$/), text: "Sondage ?", kind: "poll", answers: ["A", "B", "C"], correct: null, shuffle: true },
+    });
+    expect(sentQuestion().id).not.toBe("q1abcd9z");
+  });
+
+  it("copie un quiz avec sa bonne réponse, sans toucher à l'original", () => {
+    mount();
+    const original = adminQuestion();
+    connection.emitView(adminView({ questions: [original] }));
+    button("Copier").click();
+    expect(sentQuestion()).toMatchObject({ kind: "quiz", correct: 1, shuffle: false, answers: ["Un chat", "Un chien"] });
+    expect(sentQuestion().answers).not.toBe(original.answers);
+  });
+
+  it("indique les questions à réponses mélangées", () => {
+    mount();
+    connection.emitView(adminView({ questions: [adminQuestion({ shuffle: true }), adminQuestion({ id: "q2abcd9z" })] }));
+    const cards = body().querySelectorAll("ol.cards > li");
+    expect(Array.from(cards[0].querySelectorAll(".badge")).map((b) => b.textContent)).toEqual(["Quiz", "Réponses mélangées"]);
+    expect(Array.from(cards[1].querySelectorAll(".badge")).map((b) => b.textContent)).toEqual(["Quiz"]);
+  });
+});
+
+describe("formulaire d'une nouvelle question", () => {
+  it("est ouvert sans question, replié derrière un bouton dès qu'il y en a une", () => {
+    mount();
+    connection.emitView(adminView());
+    expect(body().querySelector<HTMLFormElement>("form.editor")!.hidden).toBe(false);
+    connection.emitView(adminView({ questions: [adminQuestion()] }));
+    expect(body().querySelector<HTMLFormElement>("form.editor")!.hidden).toBe(true);
+    button("Ajouter une question").click();
+    expect(body().querySelector<HTMLFormElement>("form.editor")!.hidden).toBe(false);
+    connection.emitView(adminView({ title: "Autre", questions: [adminQuestion()] }));
+    expect(body().querySelector<HTMLFormElement>("form.editor")!.hidden).toBe(false);
+  });
+});
+
+describe("question non enregistrée", () => {
+  const typeQuestion = () => {
+    const textarea = body().querySelector("textarea")!;
+    textarea.value = "À moitié saisie";
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+
+  it("empêche de démarrer et dit pourquoi", () => {
+    mount();
+    connection.emitView(adminView({ questions: [adminQuestion()] }));
+    button("Ajouter une question").click();
+    typeQuestion();
+    confirm("Démarrer la partie", "Confirmer : démarrer");
+    expect(connection.send).not.toHaveBeenCalled();
+    expect(root.querySelector(":scope > .error")!.textContent).toBe("Une question n'est pas enregistrée : enregistre-la ou annule-la avant de démarrer.");
+  });
+
+  it("démarre normalement une fois la saisie annulée, et efface le message", () => {
+    mount();
+    connection.emitView(adminView({ questions: [adminQuestion()] }));
+    button("Ajouter une question").click();
+    typeQuestion();
+    confirm("Démarrer la partie", "Confirmer : démarrer");
+    button("Annuler").click();
+    confirm("Démarrer la partie", "Confirmer : démarrer");
+    expect(connection.send).toHaveBeenCalledExactlyOnceWith({ type: "start" });
+    expect(root.querySelector(":scope > .error")!.textContent).toBe("");
+  });
+
+  it("demande confirmation au navigateur avant de quitter la page", () => {
+    const stop = mount();
+    connection.emitView(adminView());
+    const leave = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(leave()).toBe(false);
+    typeQuestion();
+    expect(leave()).toBe(true);
+    stop();
+    expect(leave()).toBe(false);
   });
 });

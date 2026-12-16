@@ -7,7 +7,7 @@ const P1 = "player-0000000001";
 const P2 = "player-0000000002";
 
 function quiz(id: string, overrides: Partial<QuestionInput> = {}): QuestionInput {
-  return { id, text: "Que voit-on ?", kind: "quiz", answers: ["Un chat", "Un chien", "Un lapin"], correct: 1, ...overrides };
+  return { id, text: "Que voit-on ?", kind: "quiz", answers: ["Un chat", "Un chien", "Un lapin"], correct: 1, shuffle: false, ...overrides };
 }
 
 function draft(): GameState {
@@ -91,8 +91,25 @@ describe("addQuestion", () => {
     });
     expect(result.ok).toBe(true);
     expect(state.questions).toEqual([
-      { id: "q1abcd", text: "Quel objet ?", kind: "quiz", answers: ["A", "B"], correct: 0, closed: false, revealed: false },
+      { id: "q1abcd", text: "Quel objet ?", kind: "quiz", answers: ["A", "B"], correct: 0, shuffle: false, closed: false, revealed: false },
     ]);
+  });
+
+  it("garde l'option de mélange, et la prend pour fausse si elle manque ou n'est pas un booléen", () => {
+    const state = draft();
+    applyMessage(state, { type: "addQuestion", question: quiz("q1abcd", { shuffle: true }) });
+    const sansChamp = { ...quiz("q2abcd") } as Partial<QuestionInput>;
+    delete sansChamp.shuffle;
+    applyMessage(state, { type: "addQuestion", question: sansChamp as QuestionInput });
+    applyMessage(state, { type: "addQuestion", question: quiz("q3abcd", { shuffle: "true" as never }) });
+    expect(state.questions.map((question) => question.shuffle)).toEqual([true, false, false]);
+  });
+
+  it("met à jour l'option de mélange avec la question", () => {
+    const state = draft();
+    applyMessage(state, { type: "addQuestion", question: quiz("q1abcd") });
+    applyMessage(state, { type: "updateQuestion", question: quiz("q1abcd", { shuffle: true }) });
+    expect(state.questions[0].shuffle).toBe(true);
   });
 
   it("ajoute un sondage sans bonne réponse, même si une est envoyée", () => {

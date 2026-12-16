@@ -51,7 +51,7 @@ describe("trackPlayer", () => {
 });
 
 describe("newlyRevealed", () => {
-  const question = (id: string, revealed: boolean) => ({ id, text: id, kind: "quiz" as const, answers: ["a", "b"], closed: revealed, revealed, choice: null, agree: null, result: null });
+  const question = (id: string, revealed: boolean) => ({ id, text: id, kind: "quiz" as const, answers: ["a", "b"], shuffle: false, closed: revealed, revealed, choice: null, agree: null, result: null });
 
   it("rend les questions dévoilées depuis la vue précédente", () => {
     const before = playerView({ questions: [question("a", true), question("b", false), question("c", false)] });

@@ -4,8 +4,15 @@ import { h, replaceChildren } from "../lib/dom";
 import { questionId } from "../lib/id";
 
 export interface QuestionEditor {
-  element: HTMLFormElement;
+  // Le bouton « Ajouter une question » et le formulaire, ensemble.
+  element: HTMLElement;
+  form: HTMLFormElement;
   edit(question: AdminQuestion): void;
+  // Tant qu'il y a des questions, le formulaire reste replié derrière son bouton :
+  // ouvert sans rien à remplir, il ferait croire qu'il en manque une.
+  setHasQuestions(has: boolean): void;
+  // Du texte saisi, ou une modification, qui n'est pas encore enregistré.
+  isDirty(): boolean;
 }
 
 // Formulaire d'ajout et de modification d'une question (partie en brouillon).
@@ -17,6 +24,10 @@ export function questionEditor(onSubmit: (input: QuestionInput, editing: boolean
   let kind: QuestionKind;
   let answers: string[];
   let correct: number;
+  let shuffle: boolean;
+  let hasQuestions = false;
+  let opened: boolean;
+  let baseline: string;
 
   const heading = h("h3");
   const text = h("textarea", { id: "q-text", rows: "2", maxlength: String(LIMITS.question), required: true });
@@ -26,12 +37,14 @@ export function questionEditor(onSubmit: (input: QuestionInput, editing: boolean
     h("option", { value: "quiz" }, "Quiz (une bonne réponse)"),
     h("option", { value: "poll" }, "Sondage (pas de bonne réponse)"),
   );
+  const shuffleBox = h("input", { id: "q-shuffle", type: "checkbox" });
   const rows = h("div", { class: "answer-rows" });
   const add = h("button", { type: "button", class: "btn" }, "Ajouter une réponse");
+  const unsaved = h("p", { class: "warning", role: "status" });
   const error = h("p", { class: "error", role: "alert" });
   const submit = h("button", { type: "submit", class: "btn primary" });
   const cancel = h("button", { type: "button", class: "btn" }, "Annuler");
-  const element = h(
+  const form = h(
     "form",
     { class: "editor", novalidate: true },
     heading,
@@ -40,9 +53,22 @@ export function questionEditor(onSubmit: (input: QuestionInput, editing: boolean
     h("label", { for: "q-kind" }, "Type"),
     kindSelect,
     h("fieldset", {}, h("legend", {}, "Réponses proposées"), rows, add),
+    h("label", { class: "check", for: "q-shuffle" }, shuffleBox, h("span", {}, "Mélanger l'ordre des réponses, différemment pour chaque joueur")),
+    unsaved,
     error,
     h("div", { class: "actions" }, submit, cancel),
   );
+  const open = h("button", { type: "button", class: "btn" }, "Ajouter une question");
+  const element = h("div", { class: "editor-wrap" }, open, form);
+
+  const snapshot = () => JSON.stringify([editingId, text.value, kind, answers, correct, shuffle]);
+  const isDirty = () => snapshot() !== baseline;
+
+  function refresh(): void {
+    form.hidden = hasQuestions && !opened;
+    open.hidden = !form.hidden;
+    unsaved.textContent = isDirty() ? `Cette question n'est pas enregistrée : clique sur « ${submit.textContent} ».` : "";
+  }
 
   function renderRows(): void {
     replaceChildren(
@@ -66,6 +92,7 @@ export function questionEditor(onSubmit: (input: QuestionInput, editing: boolean
       }),
     );
     add.disabled = answers.length >= LIMITS.maxAnswers;
+    refresh();
   }
 
   function reset(): void {
@@ -73,12 +100,15 @@ export function questionEditor(onSubmit: (input: QuestionInput, editing: boolean
     kind = "quiz";
     answers = ["", ""];
     correct = 0;
+    shuffle = false;
+    opened = false;
     text.value = "";
     kindSelect.value = "quiz";
+    shuffleBox.checked = false;
     heading.textContent = "Nouvelle question";
     submit.textContent = "Ajouter la question";
-    cancel.hidden = true;
     error.textContent = "";
+    baseline = snapshot();
     renderRows();
   }
 
@@ -90,9 +120,21 @@ export function questionEditor(onSubmit: (input: QuestionInput, editing: boolean
     answers.push("");
     renderRows();
   });
+  shuffleBox.addEventListener("change", () => {
+    shuffle = shuffleBox.checked;
+  });
+  // Écouteurs du formulaire : ils passent après ceux des champs eux-mêmes, donc
+  // l'état est à jour quand on le compare à l'état de départ.
+  form.addEventListener("input", refresh);
+  form.addEventListener("change", refresh);
+  open.addEventListener("click", () => {
+    opened = true;
+    refresh();
+    text.focus();
+  });
   cancel.addEventListener("click", reset);
 
-  element.addEventListener("submit", (event) => {
+  form.addEventListener("submit", (event) => {
     event.preventDefault();
     const cleaned = answers.map((answer) => answer.replace(/\s+/g, " ").trim());
     if (text.value.trim() === "" || cleaned.some((answer) => answer === "")) {
@@ -101,7 +143,7 @@ export function questionEditor(onSubmit: (input: QuestionInput, editing: boolean
       error.textContent = "Deux réponses sont identiques.";
     } else {
       onSubmit(
-        { id: editingId ?? questionId(), text: text.value, kind, answers: cleaned, correct: kind === "quiz" ? correct : null },
+        { id: editingId ?? questionId(), text: text.value, kind, answers: cleaned, correct: kind === "quiz" ? correct : null, shuffle },
         editingId !== null,
       );
       reset();
@@ -112,19 +154,28 @@ export function questionEditor(onSubmit: (input: QuestionInput, editing: boolean
 
   return {
     element,
+    form,
     edit(question) {
       editingId = question.id;
       kind = question.kind;
       answers = [...question.answers];
       correct = question.correct ?? 0;
+      shuffle = question.shuffle;
+      opened = true;
       text.value = question.text;
       kindSelect.value = question.kind;
+      shuffleBox.checked = question.shuffle;
       heading.textContent = "Modifier la question";
       submit.textContent = "Enregistrer";
-      cancel.hidden = false;
       error.textContent = "";
+      baseline = snapshot();
       renderRows();
       text.focus();
     },
+    setHasQuestions(has) {
+      hasQuestions = has;
+      refresh();
+    },
+    isDirty,
   };
 }

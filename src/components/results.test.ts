@@ -33,3 +33,11 @@ describe("resultList", () => {
     expect(list.textContent).toBe("A0 (0 %)B0 (0 %)");
   });
 });
+
+describe("ordre d'affichage", () => {
+  it("suit l'ordre donné, en gardant décomptes et marques attachés à la bonne réponse", () => {
+    const items = Array.from(resultList(["A", "B", "C"], [5, 1, 4], { correct: 0, mine: 2, order: [2, 0, 1] }).children);
+    expect(items.map((item) => item.textContent)).toEqual(["CTa réponse4 (40 %)", "A✓ Bonne réponse5 (50 %)", "B1 (10 %)"]);
+    expect(items.map((item) => item.className)).toEqual(["result is-mine", "result is-correct", "result"]);
+  });
+});

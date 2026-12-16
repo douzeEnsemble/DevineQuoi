@@ -6,6 +6,7 @@ import { resultList } from "../components/results";
 import { announce, h, replaceChildren } from "../lib/dom";
 import { errorText } from "../lib/errors";
 import { rememberOwned } from "../lib/games";
+import { questionId } from "../lib/id";
 import { routeHash, routeUrl } from "../lib/route";
 import type { Deps } from "./deps";
 
@@ -47,15 +48,46 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
   const editor = questionEditor((question, editing) => send({ type: editing ? "updateQuestion" : "addQuestion", question }));
   replaceChildren(root, body, error, connectionNote);
 
-  function renderDraft(view: AdminView): Node[] {
+  // Quitter la page avec une question à moitié saisie : le navigateur demande confirmation.
+  const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+    if (editor.isDirty()) event.preventDefault();
+  };
+  window.addEventListener("beforeunload", warnBeforeLeaving);
+
+  // Le lien d'organisateur reste sous les yeux : c'est la seule clé de la partie.
+  function ownerBlock(): HTMLElement {
+    const url = routeUrl({ name: "admin", code, token });
+    return h(
+      "section",
+      { class: "owner-link" },
+      h("h2", {}, "Ton lien d'organisateur"),
+      h("p", { class: "hint" }, "Garde cette adresse : c'est la seule clé de la partie. Qui la possède peut tout modifier."),
+      h("p", {}, h("code", {}, url)),
+      copyButton("Copier le lien d'organisateur", url),
+    );
+  }
+
+  // Une question à moitié saisie serait perdue au démarrage : on le dit au lieu de démarrer.
+  function start(): void {
+    if (editor.isDirty()) {
+      error.textContent = "Une question n'est pas enregistrée : enregistre-la ou annule-la avant de démarrer.";
+      return;
+    }
+    error.textContent = "";
+    send({ type: "start" });
+  }
+
+  function renderDraft(view: AdminView, owner: HTMLElement): Node[] {
     const title = h("input", { id: "title", type: "text", maxlength: "80", value: view.title, required: true });
     const titleForm = h("form", { class: "inline-form" }, h("label", { for: "title" }, "Titre de la partie"), title, h("button", { type: "submit", class: "btn" }, "Renommer"));
     titleForm.addEventListener("submit", (event) => {
       event.preventDefault();
       send({ type: "setTitle", title: title.value });
     });
+    editor.setHasQuestions(view.questions.length > 0);
     return [
       h("h1", {}, view.title),
+      owner,
       titleForm,
       h("p", { class: "hint" }, "Une fois la partie démarrée, les questions ne se modifient plus."),
       h("h2", {}, `Questions (${view.questions.length})`),
@@ -65,26 +97,34 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
         ...view.questions.map((question) => {
           const edit = h("button", { type: "button", class: "btn" }, "Modifier");
           edit.addEventListener("click", () => editor.edit(question));
+          const copy = h("button", { type: "button", class: "btn" }, "Copier");
+          copy.addEventListener("click", () =>
+            send({
+              type: "addQuestion",
+              question: { id: questionId(), text: question.text, kind: question.kind, answers: [...question.answers], correct: question.correct, shuffle: question.shuffle },
+            }),
+          );
           return h(
             "li",
             { class: "card" },
-            h("p", {}, h("strong", {}, question.text), " ", h("span", { class: "badge" }, KIND[question.kind])),
+            h("p", {}, h("strong", {}, question.text), " ", h("span", { class: "badge" }, KIND[question.kind]), question.shuffle && h("span", { class: "badge" }, "Réponses mélangées")),
             h("ul", {}, ...question.answers.map((answer, index) => h("li", {}, answer, index === question.correct && " ✓ (bonne réponse)"))),
-            h("div", { class: "actions" }, edit, confirmButton("Supprimer", "Confirmer la suppression", () => send({ type: "removeQuestion", id: question.id }))),
+            h("div", { class: "actions" }, edit, copy, confirmButton("Supprimer", "Confirmer la suppression", () => send({ type: "removeQuestion", id: question.id }))),
           );
         }),
       ),
       editor.element,
       view.questions.length > 0
-        ? confirmButton("Démarrer la partie", "Confirmer : démarrer", () => send({ type: "start" }), "btn primary")
+        ? confirmButton("Démarrer la partie", "Confirmer : démarrer", start, "btn primary")
         : h("p", { class: "hint" }, "Ajoute au moins une question pour pouvoir démarrer."),
       h("p", {}, h("a", { href: routeHash({ name: "print", code, token }) }, "Imprimer les QR codes")),
     ];
   }
 
-  function renderStarted(view: AdminView): Node[] {
+  function renderStarted(view: AdminView, owner: HTMLElement): Node[] {
     return [
       h("h1", {}, view.title),
+      owner,
       h(
         "div",
         { class: "actions" },
@@ -140,14 +180,8 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
     }
     rememberOwned({ code, token, title: view.title });
     document.title = `${view.title} · Organiser · DevineQuoi`;
-    const owner = h(
-      "details",
-      { class: "link-block" },
-      h("summary", {}, "Ton lien d'organisateur"),
-      h("p", {}, "Garde cette adresse : c'est la seule clé de la partie. Qui la possède peut tout modifier."),
-      copyButton("Copier le lien d'organisateur", routeUrl({ name: "admin", code, token })),
-    );
-    replaceChildren(body, ...(view.started ? renderStarted(view) : renderDraft(view)), owner);
+    const owner = ownerBlock();
+    replaceChildren(body, ...(view.started ? renderStarted(view, owner) : renderDraft(view, owner)));
   });
   connection.onError((code) => {
     error.textContent = errorText(code);
@@ -159,5 +193,8 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
     replaceChildren(body, h("h1", {}, "Partie introuvable"), h("p", {}, "Elle a peut-être été supprimée (les parties disparaissent 30 jours après leur dernière activité)."), h("a", { href: "#/" }, "Retour à l'accueil"));
   });
   connection.connect();
-  return () => connection.disconnect();
+  return () => {
+    window.removeEventListener("beforeunload", warnBeforeLeaving);
+    connection.disconnect();
+  };
 }

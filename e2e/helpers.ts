@@ -14,13 +14,17 @@ export async function createGame(page: Page, title = "Rallye de test"): Promise<
   return { admin: page, adminUrl: page.url() };
 }
 
-export async function addQuestion(page: Page, text: string, answers: string[], options: { poll?: boolean; correct?: number } = {}): Promise<void> {
+export async function addQuestion(page: Page, text: string, answers: string[], options: { poll?: boolean; correct?: number; shuffle?: boolean } = {}): Promise<void> {
+  // Dès qu'il y a une question, le formulaire est replié derrière ce bouton.
+  const open = page.getByRole("button", { name: "Ajouter une question" });
+  if (await open.isVisible()) await open.click();
   await page.fill("#q-text", text);
+  if (options.shuffle) await page.check("#q-shuffle");
   if (options.poll) await page.selectOption("#q-kind", "poll");
   for (let i = 2; i < answers.length; i++) await page.click("text=Ajouter une réponse");
   for (const [index, answer] of answers.entries()) await page.getByLabel(`Réponse ${index + 1}`, { exact: true }).fill(answer);
   if (!options.poll && options.correct) await page.getByLabel(`La réponse ${options.correct + 1} est la bonne`).check();
-  await page.click("text=Ajouter la question");
+  await page.getByRole("button", { name: "Ajouter la question" }).click();
   await expect(page.locator("ol.cards > li").filter({ hasText: text })).toBeVisible();
 }
 

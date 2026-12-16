@@ -162,8 +162,10 @@ main:focus { outline: none; }
   font-weight: 800;
 }
 .monogram-tile {
-  display: grid;
-  place-items: center;
+  /* flex et non grid : « d » et « E » restent sur une ligne. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 2.5rem;
   height: 2.5rem;
   border-radius: var(--radius-sm);
@@ -383,3 +385,28 @@ legend { font-weight: 700; padding: 0 0.4rem; }
   main { max-width: none; padding: 0; }
   .qr-card { border-color: #000; }
 }
+
+/* Lien d'organisateur, toujours sous les yeux. */
+.owner-link {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.owner-link h2 { margin: 0 0 0.25rem; font-size: 1rem; }
+.owner-link code { overflow-wrap: anywhere; }
+
+/* Question saisie mais pas encore enregistrée. */
+.warning:empty { display: none; }
+.warning {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--accent-ink);
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+}
+
+.check { display: flex; gap: 0.6rem; align-items: center; min-height: 44px; margin: 0.5rem 0; }
+.check input { width: 1.25rem; height: 1.25rem; accent-color: var(--accent-ink); }
