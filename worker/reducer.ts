@@ -1,0 +1,165 @@
+import { LIMITS } from "../shared/types";
+import type { ClientMessage, ErrorCode, GameState, Question, QuestionInput } from "../shared/types";
+
+// Toute la logique métier de la partie : fonction pure, sans entrée-sortie,
+// qui modifie l'état en place. Qui a le droit d'envoyer quel message (jeton
+// d'organisateur) se décide dans la coque, avant l'appel (isAdminMessage).
+export type Result = { ok: true; revealed: string[] } | { ok: false; error: ErrorCode };
+
+const ID_PATTERN = /^[a-z0-9]{6,12}$/;
+const PLAYER_ID_PATTERN = /^[A-Za-z0-9-]{16,64}$/;
+
+const ok = (revealed: string[] = []): Result => ({ ok: true, revealed });
+const fail = (error: ErrorCode): Result => ({ ok: false, error });
+
+export function createGame(code: string, title: string): GameState | null {
+  const cleaned = clean(title, LIMITS.title);
+  if (cleaned === null) return null;
+  return { code, title: cleaned, started: false, questions: [], players: [], answers: [], banned: [], leaderboardOpen: false };
+}
+
+export function isAdminMessage(msg: ClientMessage): boolean {
+  return msg.type !== "join" && msg.type !== "answer";
+}
+
+function clean(value: unknown, max: number): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.replace(/\s+/g, " ").trim();
+  return text.length > 0 && text.length <= max ? text : null;
+}
+
+function isIndex(value: unknown, length: number): value is number {
+  return Number.isInteger(value) && (value as number) >= 0 && (value as number) < length;
+}
+
+function buildQuestion(input: QuestionInput): Question | null {
+  const text = clean(input.text, LIMITS.question);
+  if (text === null || typeof input.id !== "string" || !ID_PATTERN.test(input.id)) return null;
+  if (input.kind !== "quiz" && input.kind !== "poll") return null;
+  if (!Array.isArray(input.answers)) return null;
+  if (input.answers.length < LIMITS.minAnswers || input.answers.length > LIMITS.maxAnswers) return null;
+  const answers = input.answers.map((answer) => clean(answer, LIMITS.answer));
+  if (answers.some((answer) => answer === null) || new Set(answers).size !== answers.length) return null;
+  const quiz = input.kind === "quiz";
+  if (quiz && !isIndex(input.correct, answers.length)) return null;
+  return {
+    id: input.id,
+    text,
+    kind: input.kind,
+    answers: answers as string[],
+    correct: quiz ? input.correct : null,
+    closed: false,
+    revealed: false,
+  };
+}
+
+function uniqueName(state: GameState, name: string): string {
+  const taken = new Set(state.players.map((player) => player.name.toLowerCase()));
+  let candidate = name;
+  for (let n = 2; taken.has(candidate.toLowerCase()); n++) candidate = `${name} ${n}`;
+  return candidate;
+}
+
+function reveal(question: Question): string[] {
+  if (question.revealed) return [];
+  question.closed = true;
+  question.revealed = true;
+  return [question.id];
+}
+
+export function applyMessage(state: GameState, msg: ClientMessage): Result {
+  switch (msg.type) {
+    case "setTitle": {
+      if (state.started) return fail("started");
+      const title = clean(msg.title, LIMITS.title);
+      if (title === null) return fail("invalid");
+      state.title = title;
+      return ok();
+    }
+    case "addQuestion": {
+      if (state.started) return fail("started");
+      if (state.questions.length >= LIMITS.questions) return fail("too_many_questions");
+      const question = buildQuestion(msg.question);
+      if (question === null) return fail("invalid");
+      if (state.questions.some((existing) => existing.id === question.id)) return fail("duplicate_question");
+      state.questions.push(question);
+      return ok();
+    }
+    case "updateQuestion": {
+      if (state.started) return fail("started");
+      const question = buildQuestion(msg.question);
+      if (question === null) return fail("invalid");
+      const index = state.questions.findIndex((existing) => existing.id === question.id);
+      if (index === -1) return fail("unknown_question");
+      state.questions[index] = question;
+      return ok();
+    }
+    case "removeQuestion": {
+      if (state.started) return fail("started");
+      const index = state.questions.findIndex((question) => question.id === msg.id);
+      if (index === -1) return fail("unknown_question");
+      state.questions.splice(index, 1);
+      return ok();
+    }
+    case "start": {
+      if (state.started) return fail("started");
+      if (state.questions.length === 0) return fail("no_questions");
+      state.started = true;
+      return ok();
+    }
+    case "closeQuestion": {
+      if (!state.started) return fail("not_started");
+      const question = state.questions.find((candidate) => candidate.id === msg.id);
+      if (!question) return fail("unknown_question");
+      question.closed = true;
+      return ok();
+    }
+    case "revealQuestion": {
+      if (!state.started) return fail("not_started");
+      const question = state.questions.find((candidate) => candidate.id === msg.id);
+      if (!question) return fail("unknown_question");
+      return ok(reveal(question));
+    }
+    case "revealAll": {
+      if (!state.started) return fail("not_started");
+      return ok(state.questions.flatMap(reveal));
+    }
+    case "openLeaderboard": {
+      if (!state.started) return fail("not_started");
+      state.leaderboardOpen = true;
+      return ok();
+    }
+    case "kickPlayer": {
+      const player = state.players.find((candidate) => candidate.name === msg.name);
+      if (!player) return fail("unknown_player");
+      state.players = state.players.filter((candidate) => candidate !== player);
+      state.answers = state.answers.filter((answer) => answer.playerId !== player.id);
+      state.banned.push(player.id);
+      return ok();
+    }
+    case "join": {
+      if (!state.started) return fail("not_started");
+      if (typeof msg.playerId !== "string" || !PLAYER_ID_PATTERN.test(msg.playerId)) return fail("invalid");
+      if (state.banned.includes(msg.playerId)) return fail("banned");
+      if (state.players.some((player) => player.id === msg.playerId)) return ok();
+      if (state.players.length >= LIMITS.players) return fail("full");
+      const name = clean(msg.name, LIMITS.player);
+      if (name === null) return fail("invalid");
+      state.players.push({ id: msg.playerId, name: uniqueName(state, name) });
+      return ok();
+    }
+    case "answer": {
+      if (!state.started) return fail("not_started");
+      if (!state.players.some((player) => player.id === msg.playerId)) return fail("unknown_player");
+      const question = state.questions.find((candidate) => candidate.id === msg.questionId);
+      if (!question) return fail("unknown_question");
+      if (question.closed) return fail("closed");
+      if (!isIndex(msg.choice, question.answers.length)) return fail("invalid");
+      if (state.answers.some((answer) => answer.playerId === msg.playerId && answer.questionId === msg.questionId)) {
+        return fail("already_answered");
+      }
+      state.answers.push({ questionId: msg.questionId, playerId: msg.playerId, choice: msg.choice });
+      return ok();
+    }
+  }
+}

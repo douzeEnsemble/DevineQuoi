@@ -1,0 +1,88 @@
+import { MIN_ANSWERS_FOR_PERCENT } from "../shared/types";
+import type { AdminView, GameState, LeaderboardEntry, PlayerQuestion, PlayerView, Question } from "../shared/types";
+
+// Ce que chaque client a le droit de voir. L'état complet contient les
+// réponses de tous et les secrets des joueurs : il ne sort jamais du serveur.
+
+function counts(state: GameState, question: Question): number[] {
+  const result = question.answers.map(() => 0);
+  for (const answer of state.answers) {
+    if (answer.questionId === question.id) result[answer.choice]++;
+  }
+  return result;
+}
+
+// Points d'un joueur : bonnes réponses aux quiz dévoilés.
+function points(state: GameState, playerId: string): number {
+  return state.answers.filter((answer) => {
+    if (answer.playerId !== playerId) return false;
+    const question = state.questions.find((candidate) => candidate.id === answer.questionId)!;
+    return question.revealed && question.correct === answer.choice;
+  }).length;
+}
+
+function leaderboard(state: GameState): LeaderboardEntry[] {
+  return state.players
+    .map((player) => ({ name: player.name, points: points(state, player.id) }))
+    .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+}
+
+function playerQuestion(state: GameState, question: Question, playerId: string | null): PlayerQuestion {
+  const tally = counts(state, question);
+  const total = tally.reduce((sum, count) => sum + count, 0);
+  const mine = state.answers.find((answer) => answer.playerId === playerId && answer.questionId === question.id);
+  const choice = mine ? mine.choice : null;
+  return {
+    id: question.id,
+    text: question.text,
+    kind: question.kind,
+    answers: question.answers,
+    closed: question.closed,
+    revealed: question.revealed,
+    choice,
+    agree: choice !== null && !question.revealed && total >= MIN_ANSWERS_FOR_PERCENT ? { count: tally[choice], total } : null,
+    result: question.revealed ? { counts: tally, correct: question.correct } : null,
+  };
+}
+
+export function playerView(state: GameState, playerId: string | null): PlayerView {
+  const me = state.players.find((player) => player.id === playerId);
+  const scored = state.questions.filter((question) => question.revealed && question.kind === "quiz").length;
+  return {
+    code: state.code,
+    title: state.title,
+    started: state.started,
+    me: me ? me.name : null,
+    score: me ? { points: points(state, me.id), total: scored } : null,
+    questions: state.started ? state.questions.map((question) => playerQuestion(state, question, playerId)) : [],
+    leaderboard: state.leaderboardOpen ? leaderboard(state) : null,
+  };
+}
+
+export function adminView(state: GameState): AdminView {
+  return {
+    code: state.code,
+    title: state.title,
+    started: state.started,
+    leaderboardOpen: state.leaderboardOpen,
+    questions: state.questions.map((question) => {
+      const tally = counts(state, question);
+      return {
+        id: question.id,
+        text: question.text,
+        kind: question.kind,
+        answers: question.answers,
+        correct: question.correct,
+        closed: question.closed,
+        revealed: question.revealed,
+        counts: tally,
+        answered: tally.reduce((sum, count) => sum + count, 0),
+      };
+    }),
+    players: state.players.map((player) => ({
+      name: player.name,
+      answered: state.answers.filter((answer) => answer.playerId === player.id).length,
+    })),
+    leaderboard: leaderboard(state),
+  };
+}

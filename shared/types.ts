@@ -1,0 +1,148 @@
+// Limites appliquées des deux côtés (client : saisie ; worker : validation).
+export const LIMITS = {
+  title: 80,
+  question: 200,
+  answer: 80,
+  player: 24,
+  questions: 50,
+  minAnswers: 2,
+  maxAnswers: 8,
+  players: 60,
+} as const;
+
+// Sous ce nombre de réponses, « x % comme toi » n'est pas affiché.
+export const MIN_ANSWERS_FOR_PERCENT = 2;
+
+export type QuestionKind = "quiz" | "poll";
+
+// Un quiz a une bonne réponse (`correct`, indice), un sondage n'en a pas (null).
+export interface Question {
+  id: string;
+  text: string;
+  kind: QuestionKind;
+  answers: string[];
+  correct: number | null;
+  closed: boolean;
+  revealed: boolean;
+}
+
+export type QuestionInput = Pick<Question, "id" | "text" | "kind" | "answers" | "correct">;
+
+// `id` est le secret du joueur (jamais envoyé aux autres) ; `name` est public.
+export interface Player {
+  id: string;
+  name: string;
+}
+
+export interface Answer {
+  questionId: string;
+  playerId: string;
+  choice: number;
+}
+
+// État complet, côté serveur uniquement : il contient les secrets et les
+// réponses de tous. Les clients ne reçoivent que PlayerView ou AdminView.
+export interface GameState {
+  code: string;
+  title: string;
+  started: boolean;
+  questions: Question[];
+  players: Player[];
+  answers: Answer[];
+  banned: string[];
+  leaderboardOpen: boolean;
+}
+
+export type ClientMessage =
+  | { type: "setTitle"; title: string }
+  | { type: "addQuestion"; question: QuestionInput }
+  | { type: "updateQuestion"; question: QuestionInput }
+  | { type: "removeQuestion"; id: string }
+  | { type: "start" }
+  | { type: "closeQuestion"; id: string }
+  | { type: "revealQuestion"; id: string }
+  | { type: "revealAll" }
+  | { type: "openLeaderboard" }
+  | { type: "kickPlayer"; name: string }
+  | { type: "join"; playerId: string; name: string }
+  | { type: "answer"; playerId: string; questionId: string; choice: number };
+
+export type ErrorCode =
+  | "invalid"
+  | "started"
+  | "not_started"
+  | "no_questions"
+  | "too_many_questions"
+  | "duplicate_question"
+  | "unknown_question"
+  | "unknown_player"
+  | "banned"
+  | "full"
+  | "closed"
+  | "already_answered";
+
+export interface LeaderboardEntry {
+  name: string;
+  points: number;
+}
+
+export interface PlayerQuestion {
+  id: string;
+  text: string;
+  kind: QuestionKind;
+  answers: string[];
+  closed: boolean;
+  revealed: boolean;
+  // Ma réponse, ou null si je n'ai pas répondu.
+  choice: number | null;
+  // « count sur total ont répondu comme moi » ; null avant ma réponse, après
+  // le dévoilement, ou sous MIN_ANSWERS_FOR_PERCENT réponses.
+  agree: { count: number; total: number } | null;
+  // Présent seulement une fois la question dévoilée.
+  result: { counts: number[]; correct: number | null } | null;
+}
+
+export interface PlayerView {
+  code: string;
+  title: string;
+  started: boolean;
+  // Mon pseudo, ou null si je n'ai pas (ou plus) rejoint la partie.
+  me: string | null;
+  // Mes points sur les quiz dévoilés ; null si je n'ai pas rejoint.
+  score: { points: number; total: number } | null;
+  // Vide tant que la partie n'a pas démarré.
+  questions: PlayerQuestion[];
+  // Null tant que l'organisateur n'a pas ouvert le classement.
+  leaderboard: LeaderboardEntry[] | null;
+}
+
+export interface AdminQuestion {
+  id: string;
+  text: string;
+  kind: QuestionKind;
+  answers: string[];
+  correct: number | null;
+  closed: boolean;
+  revealed: boolean;
+  counts: number[];
+  answered: number;
+}
+
+export interface AdminPlayer {
+  name: string;
+  answered: number;
+}
+
+export interface AdminView {
+  code: string;
+  title: string;
+  started: boolean;
+  leaderboardOpen: boolean;
+  questions: AdminQuestion[];
+  players: AdminPlayer[];
+  leaderboard: LeaderboardEntry[];
+}
+
+export type ServerMessage =
+  | { type: "state"; view: PlayerView | AdminView }
+  | { type: "error"; error: ErrorCode };

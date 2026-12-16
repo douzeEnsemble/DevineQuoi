@@ -1,0 +1,194 @@
+import { describe, expect, it } from "vitest";
+import type { ClientMessage, GameState } from "../shared/types";
+import { applyMessage, createGame } from "./reducer";
+import { adminView, playerView } from "./view";
+
+const ids = ["player-0000000001", "player-0000000002", "player-0000000003"];
+
+function play(state: GameState, ...messages: ClientMessage[]): GameState {
+  for (const msg of messages) {
+    const result = applyMessage(state, msg);
+    if (!result.ok) throw new Error(`${msg.type}: ${result.error}`);
+  }
+  return state;
+}
+
+const answer = (n: number, questionId: string, choice: number): ClientMessage => ({
+  type: "answer",
+  playerId: ids[n],
+  questionId,
+  choice,
+});
+
+// Deux quiz (bonnes réponses 1 et 0) et un sondage ; Léa, Tom, Zoé.
+function game(): GameState {
+  return play(
+    createGame("abc123", "Rallye")!,
+    { type: "addQuestion", question: { id: "q1abcd", text: "Un", kind: "quiz", answers: ["A", "B"], correct: 1 } },
+    { type: "addQuestion", question: { id: "q2abcd", text: "Deux", kind: "quiz", answers: ["A", "B", "C"], correct: 0 } },
+    { type: "addQuestion", question: { id: "q3abcd", text: "Trois", kind: "poll", answers: ["A", "B"], correct: null } },
+    { type: "start" },
+    { type: "join", playerId: ids[0], name: "Zoé" },
+    { type: "join", playerId: ids[1], name: "Léa" },
+    { type: "join", playerId: ids[2], name: "Tom" },
+  );
+}
+
+describe("playerView", () => {
+  it("ne montre aucune question avant le démarrage", () => {
+    const state = createGame("abc123", "Rallye")!;
+    play(state, { type: "addQuestion", question: { id: "q1abcd", text: "Un", kind: "quiz", answers: ["A", "B"], correct: 0 } });
+    expect(playerView(state, null)).toEqual({
+      code: "abc123",
+      title: "Rallye",
+      started: false,
+      me: null,
+      score: null,
+      questions: [],
+      leaderboard: null,
+    });
+  });
+
+  it("n'expose ni la bonne réponse ni les réponses des autres avant le dévoilement", () => {
+    const state = play(game(), answer(0, "q1abcd", 1), answer(1, "q1abcd", 0));
+    const view = playerView(state, ids[0]);
+    expect(view.me).toBe("Zoé");
+    expect(view.started).toBe(true);
+    expect(view.questions[0]).toEqual({
+      id: "q1abcd",
+      text: "Un",
+      kind: "quiz",
+      answers: ["A", "B"],
+      closed: false,
+      revealed: false,
+      choice: 1,
+      agree: { count: 1, total: 2 },
+      result: null,
+    });
+    expect(JSON.stringify(view)).not.toContain(ids[1]);
+    expect(JSON.stringify(view)).not.toContain("correct");
+  });
+
+  it("compte ceux qui ont répondu comme moi", () => {
+    const state = play(game(), answer(0, "q2abcd", 2), answer(1, "q2abcd", 2), answer(2, "q2abcd", 0));
+    expect(playerView(state, ids[0]).questions[1].agree).toEqual({ count: 2, total: 3 });
+    expect(playerView(state, ids[2]).questions[1].agree).toEqual({ count: 1, total: 3 });
+  });
+
+  it("n'affiche pas de pourcentage pour moi seul, ni avant ma réponse", () => {
+    const state = play(game(), answer(0, "q1abcd", 1));
+    expect(playerView(state, ids[0]).questions[0]).toMatchObject({ choice: 1, agree: null });
+    expect(playerView(state, ids[1]).questions[0]).toMatchObject({ choice: null, agree: null });
+    play(state, answer(2, "q1abcd", 0));
+    expect(playerView(state, ids[1]).questions[0]).toMatchObject({ choice: null, agree: null });
+  });
+
+  it("n'attend pas plus de deux réponses pour afficher le pourcentage", () => {
+    const state = play(game(), answer(0, "q1abcd", 1), answer(1, "q1abcd", 1));
+    expect(playerView(state, ids[0]).questions[0].agree).toEqual({ count: 2, total: 2 });
+  });
+
+  it("ne mélange pas les réponses de questions différentes", () => {
+    const state = play(game(), answer(0, "q1abcd", 1), answer(1, "q2abcd", 1));
+    expect(playerView(state, ids[0]).questions[0].agree).toBeNull();
+    expect(playerView(state, ids[0]).questions[1]).toMatchObject({ choice: null });
+  });
+
+  it("montre le résultat une fois dévoilé, et plus le pourcentage", () => {
+    const state = play(game(), answer(0, "q1abcd", 1), answer(1, "q1abcd", 0), answer(2, "q1abcd", 1), { type: "revealQuestion", id: "q1abcd" });
+    const question = playerView(state, ids[0]).questions[0];
+    expect(question).toMatchObject({ closed: true, revealed: true, choice: 1, agree: null });
+    expect(question.result).toEqual({ counts: [1, 2], correct: 1 });
+    expect(playerView(state, ids[0]).questions[2].result).toBeNull();
+  });
+
+  it("donne correct: null pour un sondage dévoilé", () => {
+    const state = play(game(), { type: "revealQuestion", id: "q3abcd" });
+    expect(playerView(state, ids[0]).questions[2].result).toEqual({ counts: [0, 0], correct: null });
+  });
+
+  it("calcule mon score sur les quiz dévoilés seulement", () => {
+    const state = play(game(), answer(0, "q1abcd", 1), answer(0, "q2abcd", 0), answer(0, "q3abcd", 0));
+    expect(playerView(state, ids[0]).score).toEqual({ points: 0, total: 0 });
+    play(state, { type: "revealQuestion", id: "q1abcd" }, { type: "revealQuestion", id: "q3abcd" });
+    expect(playerView(state, ids[0]).score).toEqual({ points: 1, total: 1 });
+    play(state, { type: "revealQuestion", id: "q2abcd" });
+    expect(playerView(state, ids[0]).score).toEqual({ points: 2, total: 2 });
+  });
+
+  it("ne donne aucun point pour une mauvaise réponse", () => {
+    const state = play(game(), answer(1, "q1abcd", 0), { type: "revealAll" });
+    expect(playerView(state, ids[1]).score).toEqual({ points: 0, total: 2 });
+  });
+
+  it("traite un joueur inconnu comme un spectateur", () => {
+    const view = playerView(game(), "player-9999999999");
+    expect(view.me).toBeNull();
+    expect(view.score).toBeNull();
+    expect(view.questions[0].choice).toBeNull();
+    expect(playerView(game(), null).me).toBeNull();
+  });
+
+  it("cache le classement tant qu'il n'est pas ouvert, puis le trie", () => {
+    const state = play(
+      game(),
+      answer(0, "q1abcd", 1),
+      answer(1, "q1abcd", 1),
+      answer(2, "q1abcd", 0),
+      answer(1, "q2abcd", 0),
+      { type: "revealAll" },
+    );
+    expect(playerView(state, ids[0]).leaderboard).toBeNull();
+    play(state, { type: "openLeaderboard" });
+    expect(playerView(state, ids[0]).leaderboard).toEqual([
+      { name: "Léa", points: 2 },
+      { name: "Zoé", points: 1 },
+      { name: "Tom", points: 0 },
+    ]);
+  });
+
+  it("départage les ex æquo par ordre alphabétique", () => {
+    const state = play(game(), { type: "openLeaderboard" });
+    expect(playerView(state, null).leaderboard).toEqual([
+      { name: "Léa", points: 0 },
+      { name: "Tom", points: 0 },
+      { name: "Zoé", points: 0 },
+    ]);
+  });
+});
+
+describe("adminView", () => {
+  it("montre tout : bonnes réponses, décomptes, joueurs", () => {
+    const state = play(game(), answer(0, "q1abcd", 1), answer(1, "q1abcd", 1), answer(1, "q2abcd", 2));
+    expect(adminView(state)).toEqual({
+      code: "abc123",
+      title: "Rallye",
+      started: true,
+      leaderboardOpen: false,
+      questions: [
+        { id: "q1abcd", text: "Un", kind: "quiz", answers: ["A", "B"], correct: 1, closed: false, revealed: false, counts: [0, 2], answered: 2 },
+        { id: "q2abcd", text: "Deux", kind: "quiz", answers: ["A", "B", "C"], correct: 0, closed: false, revealed: false, counts: [0, 0, 1], answered: 1 },
+        { id: "q3abcd", text: "Trois", kind: "poll", answers: ["A", "B"], correct: null, closed: false, revealed: false, counts: [0, 0], answered: 0 },
+      ],
+      players: [
+        { name: "Zoé", answered: 1 },
+        { name: "Léa", answered: 2 },
+        { name: "Tom", answered: 0 },
+      ],
+      leaderboard: [
+        { name: "Léa", points: 0 },
+        { name: "Tom", points: 0 },
+        { name: "Zoé", points: 0 },
+      ],
+    });
+    expect(JSON.stringify(adminView(state))).not.toContain(ids[0]);
+  });
+
+  it("montre le classement même fermé aux joueurs, et le brouillon", () => {
+    const state = play(game(), answer(0, "q1abcd", 1), { type: "revealAll" }, { type: "openLeaderboard" });
+    const view = adminView(state);
+    expect(view.leaderboardOpen).toBe(true);
+    expect(view.leaderboard[0]).toEqual({ name: "Zoé", points: 1 });
+    expect(adminView(createGame("abc123", "Vide")!).started).toBe(false);
+  });
+});
