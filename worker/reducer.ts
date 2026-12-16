@@ -48,6 +48,8 @@ function buildQuestion(input: QuestionInput): Question | null {
     kind: input.kind,
     answers: answers as string[],
     correct: quiz ? input.correct : null,
+    // Tolérant : un client resté sur l'ancienne version n'envoie pas ce champ.
+    shuffle: input.shuffle === true,
     closed: false,
     revealed: false,
   };

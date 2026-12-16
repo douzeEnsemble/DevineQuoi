@@ -2,6 +2,7 @@ import type { PlayerQuestion, PlayerView } from "../../shared/types";
 import { notifyPanel } from "../components/notifyPanel";
 import { resultList } from "../components/results";
 import { h } from "../lib/dom";
+import { answerOrder } from "../lib/order";
 import type { Child } from "../lib/dom";
 import { agreeText } from "../lib/percent";
 import { enableNotifications } from "../lib/push";
@@ -17,7 +18,12 @@ export function nextQuestion(view: PlayerView, currentId?: string): PlayerQuesti
   return view.questions.find((question) => question.id !== currentId && question.choice === null && !question.closed);
 }
 
-function answerForm(question: PlayerQuestion, send: (index: number) => void): HTMLFormElement {
+// Ordre dans lequel ce joueur voit les réponses (indices d'origine).
+function displayOrder(question: PlayerQuestion, code: string): number[] {
+  return question.shuffle ? answerOrder(code, question.id, question.answers.length) : question.answers.map((_, index) => index);
+}
+
+function answerForm(question: PlayerQuestion, order: number[], send: (index: number) => void): HTMLFormElement {
   const form = h(
     "form",
     {},
@@ -25,8 +31,8 @@ function answerForm(question: PlayerQuestion, send: (index: number) => void): HT
       "fieldset",
       {},
       h("legend", { class: "visually-hidden" }, "Choisis ta réponse"),
-      ...question.answers.map((answer, index) =>
-        h("label", { class: "choice" }, h("input", { type: "radio", name: "choice", value: String(index), required: true }), h("span", {}, answer)),
+      ...order.map((index) =>
+        h("label", { class: "choice" }, h("input", { type: "radio", name: "choice", value: String(index), required: true }), h("span", {}, question.answers[index])),
       ),
     ),
     h("button", { type: "submit", class: "btn primary" }, "Valider ma réponse"),
@@ -62,7 +68,7 @@ function questionBody(view: PlayerView, question: PlayerQuestion, code: string, 
           : question.choice === correct
             ? "Bonne réponse !"
             : `Raté : la bonne réponse était « ${question.answers[correct]} ».`;
-    return [...head, h("p", { class: "verdict" }, verdict), resultList(question.answers, counts, { correct, mine: question.choice }), nav];
+    return [...head, h("p", { class: "verdict" }, verdict), resultList(question.answers, counts, { correct, mine: question.choice, order: displayOrder(question, code) }), nav];
   }
   if (question.choice !== null) {
     return [
@@ -75,7 +81,7 @@ function questionBody(view: PlayerView, question: PlayerQuestion, code: string, 
     ];
   }
   if (question.closed) return [...head, h("p", {}, "Les réponses à cette question sont closes."), nav];
-  return [...head, answerForm(question, send), nav];
+  return [...head, answerForm(question, displayOrder(question, code), send), nav];
 }
 
 export function mountQuestion(root: HTMLElement, code: string, questionId: string, deps: Deps): () => void {

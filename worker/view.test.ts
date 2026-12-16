@@ -24,9 +24,9 @@ const answer = (n: number, questionId: string, choice: number): ClientMessage =>
 function game(): GameState {
   return play(
     createGame("abc123", "Rallye")!,
-    { type: "addQuestion", question: { id: "q1abcd", text: "Un", kind: "quiz", answers: ["A", "B"], correct: 1 } },
-    { type: "addQuestion", question: { id: "q2abcd", text: "Deux", kind: "quiz", answers: ["A", "B", "C"], correct: 0 } },
-    { type: "addQuestion", question: { id: "q3abcd", text: "Trois", kind: "poll", answers: ["A", "B"], correct: null } },
+    { type: "addQuestion", question: { id: "q1abcd", text: "Un", kind: "quiz", answers: ["A", "B"], correct: 1, shuffle: false } },
+    { type: "addQuestion", question: { id: "q2abcd", text: "Deux", kind: "quiz", answers: ["A", "B", "C"], correct: 0, shuffle: true } },
+    { type: "addQuestion", question: { id: "q3abcd", text: "Trois", kind: "poll", answers: ["A", "B"], correct: null, shuffle: false } },
     { type: "start" },
     { type: "join", playerId: ids[0], name: "Zoé" },
     { type: "join", playerId: ids[1], name: "Léa" },
@@ -37,7 +37,7 @@ function game(): GameState {
 describe("playerView", () => {
   it("ne montre aucune question avant le démarrage", () => {
     const state = createGame("abc123", "Rallye")!;
-    play(state, { type: "addQuestion", question: { id: "q1abcd", text: "Un", kind: "quiz", answers: ["A", "B"], correct: 0 } });
+    play(state, { type: "addQuestion", question: { id: "q1abcd", text: "Un", kind: "quiz", answers: ["A", "B"], correct: 0, shuffle: false } });
     expect(playerView(state, null)).toEqual({
       code: "abc123",
       title: "Rallye",
@@ -47,6 +47,11 @@ describe("playerView", () => {
       questions: [],
       leaderboard: null,
     });
+  });
+
+  it("dit à chaque joueur si les réponses d'une question sont à mélanger", () => {
+    const view = playerView(game(), ids[0]);
+    expect(view.questions.map((question) => question.shuffle)).toEqual([false, true, false]);
   });
 
   it("n'expose ni la bonne réponse ni les réponses des autres avant le dévoilement", () => {
@@ -59,6 +64,7 @@ describe("playerView", () => {
       text: "Un",
       kind: "quiz",
       answers: ["A", "B"],
+      shuffle: false,
       closed: false,
       revealed: false,
       choice: 1,
@@ -166,9 +172,9 @@ describe("adminView", () => {
       started: true,
       leaderboardOpen: false,
       questions: [
-        { id: "q1abcd", text: "Un", kind: "quiz", answers: ["A", "B"], correct: 1, closed: false, revealed: false, counts: [0, 2], answered: 2 },
-        { id: "q2abcd", text: "Deux", kind: "quiz", answers: ["A", "B", "C"], correct: 0, closed: false, revealed: false, counts: [0, 0, 1], answered: 1 },
-        { id: "q3abcd", text: "Trois", kind: "poll", answers: ["A", "B"], correct: null, closed: false, revealed: false, counts: [0, 0], answered: 0 },
+        { id: "q1abcd", text: "Un", kind: "quiz", answers: ["A", "B"], correct: 1, shuffle: false, closed: false, revealed: false, counts: [0, 2], answered: 2 },
+        { id: "q2abcd", text: "Deux", kind: "quiz", answers: ["A", "B", "C"], correct: 0, shuffle: true, closed: false, revealed: false, counts: [0, 0, 1], answered: 1 },
+        { id: "q3abcd", text: "Trois", kind: "poll", answers: ["A", "B"], correct: null, shuffle: false, closed: false, revealed: false, counts: [0, 0], answered: 0 },
       ],
       players: [
         { name: "Zoé", answered: 1 },

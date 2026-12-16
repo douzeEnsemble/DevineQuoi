@@ -24,6 +24,7 @@ export const targets = {
   'src/lib/errors.ts': ['src/lib/errors.test.ts'],
   'src/lib/games.ts': ['src/lib/games.test.ts'],
   'src/lib/id.ts': ['src/lib/id.test.ts'],
+  'src/lib/order.ts': ['src/lib/order.test.ts'],
   'src/lib/percent.ts': ['src/lib/percent.test.ts'],
   'src/lib/playerSession.ts': ['src/lib/playerSession.test.ts'],
   'src/lib/profiles.ts': ['src/lib/profiles.test.ts'],

@@ -214,3 +214,44 @@ describe("structure", () => {
     expect(root.querySelector("h1")).toBe(heading);
   });
 });
+
+describe("réponses mélangées", () => {
+  const KEY = "dq:order:ABC123:q1abcd9z";
+  const shuffled = (over = {}) => playerView({ questions: [playerQuestion({ shuffle: true, ...over })] });
+
+  it("montre les réponses dans l'ordre retenu sur l'appareil, avec leurs indices d'origine", () => {
+    localStorage.setItem(KEY, "[2,0,1]");
+    connection.emitView(shuffled());
+    const radios = Array.from(root.querySelectorAll<HTMLInputElement>("input[type=radio]"));
+    expect(radios.map((r) => r.value)).toEqual(["2", "0", "1"]);
+    expect(Array.from(root.querySelectorAll("label.choice")).map((l) => l.textContent)).toEqual(["Un lapin", "Un chat", "Un chien"]);
+  });
+
+  it("envoie l'indice d'origine de la réponse choisie, pas sa position", () => {
+    localStorage.setItem(KEY, "[2,0,1]");
+    connection.emitView(shuffled());
+    root.querySelectorAll<HTMLInputElement>("input[type=radio]")[0].checked = true;
+    root.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(connection.send).toHaveBeenCalledExactlyOnceWith({ type: "answer", playerId: currentProfile()!.id, questionId: "q1abcd9z", choice: 2 });
+  });
+
+  it("tire un ordre au premier affichage et le garde ensuite", () => {
+    connection.emitView(shuffled());
+    const stored = JSON.parse(localStorage.getItem(KEY)!) as number[];
+    expect([...stored].sort()).toEqual([0, 1, 2]);
+    expect(Array.from(root.querySelectorAll<HTMLInputElement>("input[type=radio]")).map((r) => Number(r.value))).toEqual(stored);
+  });
+
+  it("garde le même ordre dans le résultat dévoilé", () => {
+    localStorage.setItem(KEY, "[1,2,0]");
+    connection.emitView(shuffled({ choice: 0, revealed: true, closed: true, result: { counts: [1, 3, 0], correct: 1 } }));
+    expect(Array.from(root.querySelectorAll(".result-label")).map((l) => l.textContent)).toEqual(["Un chien", "Un lapin", "Un chat"]);
+    expect(Array.from(root.querySelectorAll(".result-count")).map((c) => c.textContent)).toEqual(["3 (75 %)", "0 (0 %)", "1 (25 %)"]);
+  });
+
+  it("garde l'ordre de l'organisateur sans l'option, sans rien écrire", () => {
+    connection.emitView(playerView());
+    expect(localStorage.getItem(KEY)).toBeNull();
+    expect(Array.from(root.querySelectorAll("label.choice")).map((l) => l.textContent)).toEqual(["Un chat", "Un chien", "Un lapin"]);
+  });
+});

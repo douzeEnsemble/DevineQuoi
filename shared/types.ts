@@ -22,11 +22,14 @@ export interface Question {
   kind: QuestionKind;
   answers: string[];
   correct: number | null;
+  // Chaque joueur voit les réponses dans un ordre qui lui est propre (le
+  // serveur garde l'ordre de l'organisateur : les indices ne changent pas).
+  shuffle: boolean;
   closed: boolean;
   revealed: boolean;
 }
 
-export type QuestionInput = Pick<Question, "id" | "text" | "kind" | "answers" | "correct">;
+export type QuestionInput = Pick<Question, "id" | "text" | "kind" | "answers" | "correct" | "shuffle">;
 
 // `id` est le secret du joueur (jamais envoyé aux autres) ; `name` est public.
 export interface Player {
@@ -100,6 +103,7 @@ export interface PlayerQuestion {
   text: string;
   kind: QuestionKind;
   answers: string[];
+  shuffle: boolean;
   closed: boolean;
   revealed: boolean;
   // Ma réponse, ou null si je n'ai pas répondu.
@@ -131,6 +135,7 @@ export interface AdminQuestion {
   kind: QuestionKind;
   answers: string[];
   correct: number | null;
+  shuffle: boolean;
   closed: boolean;
   revealed: boolean;
   counts: number[];

@@ -1,7 +1,7 @@
 import type { AdminQuestion, AdminView, PlayerQuestion, PlayerView } from "../../shared/types";
 
 export function playerQuestion(over: Partial<PlayerQuestion> = {}): PlayerQuestion {
-  return { id: "q1abcd9z", text: "Que voit-on ?", kind: "quiz", answers: ["Un chat", "Un chien", "Un lapin"], closed: false, revealed: false, choice: null, agree: null, result: null, ...over };
+  return { id: "q1abcd9z", text: "Que voit-on ?", kind: "quiz", answers: ["Un chat", "Un chien", "Un lapin"], shuffle: false, closed: false, revealed: false, choice: null, agree: null, result: null, ...over };
 }
 
 export function playerView(over: Partial<PlayerView> = {}): PlayerView {
@@ -9,7 +9,7 @@ export function playerView(over: Partial<PlayerView> = {}): PlayerView {
 }
 
 export function adminQuestion(over: Partial<AdminQuestion> = {}): AdminQuestion {
-  return { id: "q1abcd9z", text: "Que voit-on ?", kind: "quiz", answers: ["Un chat", "Un chien"], correct: 1, closed: false, revealed: false, counts: [0, 0], answered: 0, ...over };
+  return { id: "q1abcd9z", text: "Que voit-on ?", kind: "quiz", answers: ["Un chat", "Un chien"], correct: 1, shuffle: false, closed: false, revealed: false, counts: [0, 0], answered: 0, ...over };
 }
 
 export function adminView(over: Partial<AdminView> = {}): AdminView {

@@ -5,16 +5,19 @@ export interface ResultOptions {
   correct: number | null;
   // Ma réponse (côté joueur) ; null côté organisateur.
   mine: number | null;
+  // Ordre d'affichage (indices d'origine) ; par défaut, celui de l'organisateur.
+  order?: number[];
 }
 
 // Répartition des réponses. La bonne réponse et la mienne sont dites en
 // toutes lettres : jamais la couleur seule (A11Y-05).
-export function resultList(answers: string[], counts: number[], { correct, mine }: ResultOptions): HTMLElement {
+export function resultList(answers: string[], counts: number[], { correct, mine, order }: ResultOptions): HTMLElement {
   const total = counts.reduce((sum, count) => sum + count, 0);
   return h(
     "ul",
     { class: "results" },
-    ...answers.map((answer, index) => {
+    ...(order ?? answers.map((_, index) => index)).map((index) => {
+      const answer = answers[index];
       const share = percent(counts[index], total);
       return h(
         "li",
