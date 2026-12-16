@@ -1,0 +1,25 @@
+{
+  "name": "devinequoi",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "lint": "oxlint --deny-warnings && depcruise worker shared",
+    "typecheck": "tsc --noEmit -p tsconfig.worker.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:mutation": "stryker run"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261115.1",
+    "@stryker-mutator/core": "^10.1.1",
+    "@swc/core": "^1.16.22",
+    "@vitest/coverage-v8": "^5.1.1",
+    "dependency-cruiser": "^18.8.0",
+    "oxlint": "^1.94.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.5"
+  }
+}
