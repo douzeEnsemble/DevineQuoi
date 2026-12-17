@@ -70,6 +70,14 @@ describe("POST /api/games", () => {
     expect(sent.adminHash).not.toContain(body.adminToken);
   });
 
+  it("transmet les questions et la navigation d'une partie copiée, telles quelles", async () => {
+    const { env, room } = makeEnv({ room: async () => Response.json({ ok: true }) });
+    const questions = [{ id: "q1abcd", text: "Quoi ?", kind: "quiz", answers: ["A", "B"], correct: 1, shuffle: false, place: "" }];
+    await call(env, "/api/games", { method: "POST", body: JSON.stringify({ title: "Copie", questions, navigation: false }) });
+    const sent = (await room.mock.calls[0][0].json()) as { questions: unknown; navigation: unknown };
+    expect([sent.questions, sent.navigation]).toEqual([questions, false]);
+  });
+
   it("retente avec un autre code quand il est déjà pris", async () => {
     let calls = 0;
     const { env, room } = makeEnv({ room: async () => (++calls < 3 ? Response.json({}, { status: 409 }) : Response.json({ ok: true })) });

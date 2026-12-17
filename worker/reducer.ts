@@ -12,10 +12,18 @@ const PLAYER_ID_PATTERN = /^[A-Za-z0-9-]{16,64}$/;
 const ok = (revealed: string[] = []): Result => ({ ok: true, revealed });
 const fail = (error: ErrorCode): Result => ({ ok: false, error });
 
-export function createGame(code: string, title: string): GameState | null {
+// Une partie neuve, éventuellement copiée d'une autre : mêmes questions (validées une à une, comme à
+// l'ajout) et même réglage de navigation, sans joueur ni réponse. Une seule question refusée : pas de partie.
+export function createGame(code: string, title: string, copy: { questions?: unknown; navigation?: unknown } = {}): GameState | null {
   const cleaned = clean(title, LIMITS.title);
   if (cleaned === null) return null;
-  return { code, title: cleaned, started: false, questions: [], players: [], answers: [], banned: [], leaderboardOpen: false, navigation: true };
+  const state: GameState = { code, title: cleaned, started: false, questions: [], players: [], answers: [], banned: [], leaderboardOpen: false, navigation: copy.navigation !== false };
+  if (copy.questions === undefined) return state;
+  if (!Array.isArray(copy.questions)) return null;
+  for (const question of copy.questions) {
+    if (Object(question) !== question || !applyMessage(state, { type: "addQuestion", question }).ok) return null;
+  }
+  return state;
 }
 
 export function isAdminMessage(msg: ClientMessage): boolean {

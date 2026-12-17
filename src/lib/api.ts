@@ -1,3 +1,4 @@
+import type { QuestionInput } from "../../shared/types";
 import { apiUrl } from "./syncWorker";
 
 export interface CreatedGame {
@@ -7,13 +8,19 @@ export interface CreatedGame {
 
 export type CreateResult = { ok: true; game: CreatedGame } | { ok: false; error: "invalid" | "rate_limited" | "network" };
 
-export async function createGame(title: string): Promise<CreateResult> {
+// Une partie copiée d'une autre : ses questions (avec de nouveaux identifiants) et sa navigation.
+export interface GameCopy {
+  questions: QuestionInput[];
+  navigation: boolean;
+}
+
+export async function createGame(title: string, copy?: GameCopy): Promise<CreateResult> {
   let response: Response;
   try {
     response = await fetch(apiUrl("/api/games"), {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ title }),
+      body: JSON.stringify({ title, ...copy }),
     });
   } catch {
     return { ok: false, error: "network" };

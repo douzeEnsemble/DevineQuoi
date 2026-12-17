@@ -38,7 +38,8 @@ async function limited(limiter: RateLimit, request: Request): Promise<boolean> {
 
 async function createGame(request: Request, env: Env): Promise<Response> {
   if (await limited(env.CREATE_GAME_RATE_LIMITER, request)) return json({ error: "rate_limited" }, 429);
-  const body = await request.json<{ title?: string }>().catch(() => ({}) as { title?: string });
+  // `questions` et `navigation` : copie d'une partie existante, validées par le réducteur.
+  const body = await request.json<{ title?: string; questions?: unknown; navigation?: unknown }>().catch(() => ({}) as { title?: string; questions?: unknown; navigation?: unknown });
   const adminToken = generateToken();
   const adminHash = await hashToken(adminToken);
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -46,7 +47,7 @@ async function createGame(request: Request, env: Env): Promise<Response> {
     const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromName(code));
     const res = await stub.fetch("https://game.internal/init", {
       method: "POST",
-      body: JSON.stringify({ code, title: body.title, adminHash }),
+      body: JSON.stringify({ code, title: body.title, adminHash, questions: body.questions, navigation: body.navigation }),
     });
     if (res.ok) return json({ code, adminToken }, 201);
     // 409 : code déjà pris, on en tire un autre. Autre échec : titre invalide.

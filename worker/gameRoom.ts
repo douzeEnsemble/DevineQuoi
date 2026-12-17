@@ -49,8 +49,8 @@ export class GameRoom extends DurableObject<Env> {
     }
 
     if (pathname === "/init" && request.method === "POST") {
-      const body = await request.json<{ code: string; title: string; adminHash: string }>();
-      const game = createGame(body.code, body.title);
+      const body = await request.json<{ code: string; title: string; adminHash: string; questions?: unknown; navigation?: unknown }>();
+      const game = createGame(body.code, body.title, { questions: body.questions, navigation: body.navigation });
       if (this.game) return Response.json({ error: "taken" }, { status: 409 });
       if (!game) return Response.json({ error: "invalid" }, { status: 400 });
       this.game = game;

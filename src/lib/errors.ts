@@ -16,6 +16,16 @@ const MESSAGES: Record<ErrorCode, string> = {
   already_answered: "Tu as déjà répondu à cette question.",
 };
 
+const CREATE_MESSAGES = {
+  invalid: "Le titre n'a pas été accepté. Essaie un titre plus court.",
+  rate_limited: "Trop de parties créées à la suite. Réessaie dans une minute.",
+  network: "Impossible de joindre le serveur. Vérifie ta connexion.",
+};
+
+export function createErrorText(error: keyof typeof CREATE_MESSAGES): string {
+  return CREATE_MESSAGES[error];
+}
+
 export function errorText(code: ErrorCode): string {
   return MESSAGES[code];
 }
