@@ -57,6 +57,13 @@ describe("announce", () => {
     expect(status()).toBe("Dévoilé");
   });
 
+  it("peut n'être lu que par les lecteurs d'écran (quiet), puis redevient visible", () => {
+    announce("Silencieux", true);
+    expect(document.getElementById("status")!.classList.contains("quiet")).toBe(true);
+    announce("Visible");
+    expect(document.getElementById("status")!.classList.contains("quiet")).toBe(false);
+  });
+
   it("efface le message au bout de 6 secondes, ni avant ni après", () => {
     announce("Dévoilé");
     vi.advanceTimersByTime(STATUS_DURATION_MS - 1);

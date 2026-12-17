@@ -15,7 +15,7 @@ describe("percent", () => {
 
 describe("agreeText", () => {
   it("dit le pourcentage et le décompte", () => {
-    expect(agreeText({ count: 3, total: 8 })).toBe("38 % des joueurs ont répondu comme toi (3 sur 8, toi compris).");
-    expect(agreeText({ count: 2, total: 2 })).toBe("100 % des joueurs ont répondu comme toi (2 sur 2, toi compris).");
+    expect(agreeText({ count: 3, total: 8 })).toBe("38 % des joueurs ont répondu comme toi (3 sur 8, tu comptes dedans).");
+    expect(agreeText({ count: 2, total: 2 })).toBe("100 % des joueurs ont répondu comme toi (2 sur 2, tu comptes dedans).");
   });
 });

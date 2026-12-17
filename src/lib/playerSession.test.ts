@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PlayerView } from "../../shared/types";
-import { newlyRevealed, trackPlayer } from "./playerSession";
+import { newlyRevealed, reopened, trackPlayer } from "./playerSession";
 
 const profile = { id: "p1", name: "Léa" };
 
@@ -63,5 +63,21 @@ describe("newlyRevealed", () => {
     const view = playerView({ questions: [question("a", true)] });
     expect(newlyRevealed(null, view)).toEqual([]);
     expect(newlyRevealed(view, view)).toEqual([]);
+  });
+});
+
+describe("reopened", () => {
+  const question = (id: string, choice: number | null) => ({ id, text: id, kind: "quiz" as const, answers: ["a", "b"], shuffle: false, closed: false, revealed: false, choice, agree: null, result: null });
+
+  it("rend les questions dont la réponse a été effacée depuis la vue précédente", () => {
+    const before = playerView({ questions: [question("a", 0), question("b", 1), question("c", null)] });
+    const after = playerView({ questions: [question("a", 0), question("b", null), question("c", null)] });
+    expect(reopened(before, after).map((q) => q.id)).toEqual(["b"]);
+  });
+
+  it("ne rend rien à la première vue ni quand rien ne change", () => {
+    const view = playerView({ questions: [question("a", null)] });
+    expect(reopened(null, view)).toEqual([]);
+    expect(reopened(view, view)).toEqual([]);
   });
 });

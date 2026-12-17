@@ -29,9 +29,11 @@ let statusTimer: ReturnType<typeof setTimeout> | undefined;
 // Message de statut lu par les lecteurs d'écran : la région existe dès le
 // chargement (index.html), seul son texte change (A11Y-08). Un lecteur d'écran
 // annonce le texte à son apparition : l'effacer ensuite ne change rien pour lui.
-export function announce(message: string): void {
+// `quiet` : lue par les lecteurs d'écran seulement, quand la page montre déjà l'information.
+export function announce(message: string, quiet = false): void {
   const status = document.getElementById("status")!;
   clearTimeout(statusTimer);
+  status.classList.toggle("quiet", quiet);
   status.textContent = message;
   statusTimer = setTimeout(() => {
     status.textContent = "";

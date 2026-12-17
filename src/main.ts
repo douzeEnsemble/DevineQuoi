@@ -53,7 +53,7 @@ function render(): void {
     default:
       cleanup = mountHome(main, deps);
   }
-  main.focus();
+  main.focus({ preventScroll: true });
 }
 
 window.addEventListener("hashchange", render);

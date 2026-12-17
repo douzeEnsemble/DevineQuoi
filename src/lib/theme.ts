@@ -1,7 +1,6 @@
 export type ThemePreference = "system" | "light" | "dark";
 
 const KEY = "dq:theme";
-const NEXT: Record<ThemePreference, ThemePreference> = { system: "light", light: "dark", dark: "system" };
 const LABEL: Record<ThemePreference, string> = { system: "Auto", light: "Clair", dark: "Sombre" };
 
 export function getThemePreference(): ThemePreference {
@@ -27,12 +26,6 @@ export function setThemePreference(pref: ThemePreference): void {
     // storage unavailable, theme just won't persist across reloads
   }
   applyTheme(pref);
-}
-
-export function cycleThemePreference(): ThemePreference {
-  const next = NEXT[getThemePreference()];
-  setThemePreference(next);
-  return next;
 }
 
 export function themeLabel(pref: ThemePreference): string {
