@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addQuestion, createGame, joinAs, newPlayer, questionUrl, startGame } from "./helpers";
+import { addQuestion, createGame, joinAs, newPlayer, questionUrl, openTab, startGame } from "./helpers";
 
 test("le pseudo n'est demandé qu'une fois, et on peut changer de joueur", async ({ page, browser }) => {
   const { admin } = await createGame(page);
@@ -24,6 +24,7 @@ test("le pseudo n'est demandé qu'une fois, et on peut changer de joueur", async
   await phone.fill('.switcher input[autocomplete="nickname"]', "Louis");
   await phone.click("text=Ajouter");
   await expect(phone.getByText("Changer de joueur (tu es Louis)")).toBeVisible();
+  await openTab(admin, "Joueurs");
   await expect(admin.getByRole("heading", { name: "Joueurs (2)" })).toBeVisible();
 
   // Retour sur le premier profil.
@@ -39,6 +40,7 @@ test("deux joueurs du même nom reçoivent des pseudos distincts", async ({ page
   const url = await questionUrl(admin, 0);
   await joinAs(await newPlayer(browser), url, "Léa");
   await joinAs(await newPlayer(browser), url, "Léa");
+  await openTab(admin, "Joueurs");
   await expect(admin.locator("ul.plain-list li").filter({ hasText: "Léa 2" })).toBeVisible();
 });
 

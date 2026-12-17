@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addQuestion, answer, createGame, joinAs, newPlayer, questionUrl, startGame } from "./helpers";
+import { addQuestion, answer, createGame, joinAs, newPlayer, questionUrl, openTab, startGame } from "./helpers";
 
 test("une partie de bout en bout : questions, réponses, pourcentage, dévoilement", async ({ page, browser }) => {
   const { admin } = await createGame(page);
@@ -22,7 +22,9 @@ test("une partie de bout en bout : questions, réponses, pourcentage, dévoileme
   await expect(lea.getByText("50 % des joueurs ont répondu comme toi (1 sur 2, tu comptes dedans).")).toBeVisible();
 
   // L'organisateur voit les décomptes et les joueurs en direct.
+  await openTab(admin, "Joueurs");
   await expect(admin.getByRole("heading", { name: "Joueurs (2)" })).toBeVisible();
+  await openTab(admin, "Questions");
   await expect(admin.locator("ol.cards > li").first().getByText("2 réponses")).toBeVisible();
 
   // Un joueur ne peut plus répondre une seconde fois : le formulaire a disparu.
@@ -41,6 +43,7 @@ test("une partie de bout en bout : questions, réponses, pourcentage, dévoileme
   await lea.click("text=Toutes les questions");
   await expect(lea.getByText("Ton score : 1 sur 1 quiz.")).toBeVisible();
   await expect(lea.getByRole("heading", { name: "Classement" })).toHaveCount(0);
+  await openTab(admin, "Joueurs");
   await admin.click("text=Ouvrir le classement");
   await admin.click("text=Confirmer : ouvrir");
   await expect(lea.getByRole("heading", { name: "Classement" })).toBeVisible();
@@ -53,6 +56,7 @@ test("l'organisateur retrouve sa partie, et exclut un joueur", async ({ page, br
   await startGame(admin);
   const player = await newPlayer(browser);
   await joinAs(player, await questionUrl(admin, 0), "Zoé");
+  await openTab(admin, "Joueurs");
   await expect(admin.getByRole("heading", { name: "Joueurs (1)" })).toBeVisible();
 
   await admin.click("text=Exclure");

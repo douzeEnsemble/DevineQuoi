@@ -704,3 +704,30 @@ html { scroll-padding-bottom: 9rem; }
   .banner-slot .banner { animation: stamp-in 0.35s ease-out; }
   @keyframes stamp-in { from { transform: scale(1.12) rotate(-1.5deg); opacity: 0; } to { transform: none; opacity: 1; } }
 }
+
+/* 13e passe : l'écran de la partie en cours en trois onglets, sur fond teinté, en panneaux. */
+/* Le fond teinté est ce qui sépare : les panneaux et les cartes se détachent de la page. */
+body:has(.tabs) { background: color-mix(in srgb, var(--accent) 5%, var(--bg)); }
+/* Sur le fond teinté, les aides gardent 4,5:1 de contraste : le gris pâle ne suffit plus. */
+body:has(.tabs) .hint, body:has(.tabs) .meta { color: var(--text-soft); }
+.panel { background: var(--surface); border: 1.5px solid var(--border); border-radius: 1rem; padding: 1rem 1.1rem; margin: 0 0 1rem; }
+.panel > h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
+.panel > :last-child, .panel .plain-list { margin-bottom: 0; }
+.panel .plain-list > li { padding: 0.25rem 0; border-top: 1px solid var(--rule); }
+.panel .plain-list > li:first-child { border-top: 0; }
+.progress { margin: 0 0 1rem; display: grid; gap: 0.3rem; font-weight: 600; font-family: var(--display); }
+.progress progress { width: 100%; height: 0.6rem; accent-color: var(--accent-ink); }
+.page-body:has(.tabs) .cards > li { margin-bottom: 0.75rem; }
+.page-body:has(.tabs) .card { padding: calc(1rem + 4px) 1rem 0.75rem; margin: 0; }
+.page-body:has(.tabs) .card .link-block { margin: 0.5rem 0 0; }
+.page-body:has(.tabs) .card h3 { font-size: 1.05rem; margin: 0 0 0.4rem; }
+/* La barre d'onglets : fixe en bas, la barre « Dévoiler » se pose juste au-dessus. */
+.tabs { position: fixed; inset: auto 0 0 0; z-index: 10; display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); border-top: 1.5px solid var(--border); }
+.tabs button { min-height: 3.5rem; padding: 0.4rem 0.2rem 0.6rem; border: 0; background: none; color: var(--text-soft); font: 600 0.95rem var(--display); cursor: pointer; }
+.tabs button[aria-current="true"] { color: var(--accent-ink); box-shadow: inset 0 3px 0 var(--accent); }
+/* La barre « Dévoiler » est fixe, juste au-dessus des onglets, quelle que soit la longueur de la liste. */
+.page-body:has(.tabs) .next-bar { position: fixed; inset: auto 0 3.5rem 0; margin: 0; border-radius: 0; border-inline: 0; }
+.page-body:has(.tabs) { padding-bottom: 9rem; }
+/* Le pied de page et les réglages d'affichage ne passent pas sous la barre d'onglets. */
+body:has(.tabs) { padding-bottom: 3.5rem; }
+html { scroll-padding-bottom: 12rem; }
