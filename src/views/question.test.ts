@@ -240,6 +240,57 @@ describe("répondre", () => {
     expect([next.textContent, next.className, all.textContent, all.className]).toEqual(["Question suivante", "", "Toutes les questions", "btn"]);
   });
 
+  it("navigation coupée : ni suite ni liste des questions, mais « Mes réponses » dès qu'il y en a une", () => {
+    const others = { id: "q2abcdef" };
+    const states = [
+      playerQuestion({ choice: 0 }),
+      playerQuestion({ choice: 0, revealed: true, result: { counts: [1, 0, 0], correct: 0 } }),
+    ];
+    for (const question of states) {
+      connection.emitView(playerView({ navigation: false, questions: [question, playerQuestion(others)] }));
+      expect(links()).toEqual([["Mes réponses", "#/p/ABC123"]]);
+    }
+    // Une autre question déjà répondue suffit, y compris depuis une question encore ouverte ou fermée.
+    for (const question of [playerQuestion(), playerQuestion({ closed: true })]) {
+      connection.emitView(playerView({ navigation: false, questions: [question, playerQuestion({ ...others, choice: 1 })] }));
+      expect(links()).toEqual([["Mes réponses", "#/p/ABC123"]]);
+    }
+  });
+
+  it("navigation coupée et rien de répondu : aucun lien, à chaque état de la question", () => {
+    for (const question of [playerQuestion(), playerQuestion({ closed: true })]) {
+      connection.emitView(playerView({ navigation: false, questions: [question, playerQuestion({ id: "q2abcdef" })] }));
+      expect(links()).toEqual([]);
+      expect(root.querySelector(".nav-links")).toBeNull();
+    }
+  });
+
+  it("« Mes réponses » est un bouton dans un bloc de navigation", () => {
+    connection.emitView(playerView({ navigation: false, questions: [playerQuestion({ choice: 0 })] }));
+    const link = root.querySelector<HTMLAnchorElement>("p.nav-links a")!;
+    expect([link.textContent, link.className]).toEqual(["Mes réponses", "btn"]);
+  });
+
+  it("la page se refait quand la navigation change ou qu'une autre question est répondue", () => {
+    // Une question fermée n'est jamais « la suivante » : seul le fait d'y avoir répondu change la page.
+    const other = { id: "q2abcdef", closed: true };
+    connection.emitView(playerView({ questions: [playerQuestion(), playerQuestion(other)] }));
+    expect(links()).toEqual([["Toutes les questions", "#/p/ABC123"]]);
+    connection.emitView(playerView({ navigation: false, questions: [playerQuestion(), playerQuestion(other)] }));
+    expect(links()).toEqual([]);
+    connection.emitView(playerView({ navigation: false, questions: [playerQuestion(), playerQuestion({ ...other, choice: 0 })] }));
+    expect(links()).toEqual([["Mes réponses", "#/p/ABC123"]]);
+    connection.emitView(playerView({ navigation: false, questions: [playerQuestion(), playerQuestion({ ...other, choice: 0, revealed: true, result: { counts: [1, 0, 0], correct: 0 } })] }));
+    expect(links()).toEqual([["Mes réponses", "#/p/ABC123"]]);
+  });
+
+  it("le lien « Mes réponses » apparaît dès que la réponse est enregistrée, sans recharger", () => {
+    connection.emitView(playerView({ navigation: false, questions: [playerQuestion()] }));
+    expect(links()).toEqual([]);
+    connection.emitView(playerView({ navigation: false, questions: [playerQuestion({ choice: 0 })] }));
+    expect(links()).toEqual([["Mes réponses", "#/p/ABC123"]]);
+  });
+
   it("ne propose pas la question suivante avant d'avoir répondu", () => {
     connection.emitView(playerView({ questions: [playerQuestion(), playerQuestion({ id: "q2abcdef" })] }));
     expect(links()).toEqual([["Toutes les questions", "#/p/ABC123"]]);

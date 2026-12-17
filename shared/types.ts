@@ -59,10 +59,13 @@ export interface GameState {
   answers: Answer[];
   banned: string[];
   leaderboardOpen: boolean;
+  // Les joueurs peuvent-ils passer d'une question à l'autre ? Absent d'une partie créée avant ce réglage : oui.
+  navigation?: boolean;
 }
 
 export type ClientMessage =
   | { type: "setTitle"; title: string }
+  | { type: "setNavigation"; allowed: boolean }
   | { type: "addQuestion"; question: QuestionInput }
   | { type: "updateQuestion"; question: QuestionInput }
   | { type: "removeQuestion"; id: string }
@@ -134,6 +137,8 @@ export interface PlayerView {
   questions: PlayerQuestion[];
   // Null tant que l'organisateur n'a pas ouvert le classement.
   leaderboard: LeaderboardEntry[] | null;
+  // Faux : la page d'une question ne propose ni « Question suivante » ni la liste des questions.
+  navigation: boolean;
 }
 
 export interface AdminQuestion {
@@ -160,6 +165,7 @@ export interface AdminView {
   title: string;
   started: boolean;
   leaderboardOpen: boolean;
+  navigation: boolean;
   questions: AdminQuestion[];
   players: AdminPlayer[];
   leaderboard: LeaderboardEntry[];

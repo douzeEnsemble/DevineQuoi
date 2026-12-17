@@ -127,8 +127,13 @@ function questionBody(view: PlayerView, question: PlayerQuestion, code: string, 
   const next = nextQuestion(view, question.id);
   // « Question suivante » n'apparaît qu'une fois celle-ci traitée : le seul geste
   // proposé avant la réponse est de répondre.
+  // Quand l'organisateur coupe la navigation, la page ne propose ni suite ni liste des questions : on scanne
+  // l'objet suivant. Le joueur garde pourtant de quoi relire ce à quoi il a répondu, et seulement cela.
+  const answeredAny = view.questions.some((candidate) => candidate.choice !== null);
   const navigation = (withNext: boolean) =>
-    h(
+    !view.navigation
+      ? answeredAny && h("p", { class: "nav-links" }, h("a", { class: "btn", href: routeHash({ name: "game", code }) }, "Mes réponses"))
+      : h(
       "p",
       { class: "nav-links" },
       withNext && next && h("a", { href: routeHash({ name: "question", code, questionId: next.id }) }, "Question suivante"),
@@ -190,7 +195,7 @@ export function mountQuestion(root: HTMLElement, code: string, questionId: strin
     deps,
     title: (view) => view.questions.find((question) => question.id === questionId)?.text ?? view.title,
     banner: (view) => revealedBanner(view, questionId, code),
-    key: (view) => JSON.stringify([view.started, view.me, view.questions.find((question) => question.id === questionId), nextQuestion(view, questionId)?.id]),
+    key: (view) => JSON.stringify([view.started, view.me, view.questions.find((question) => question.id === questionId), nextQuestion(view, questionId)?.id, view.navigation || view.questions.some((candidate) => candidate.choice !== null)]),
     body: (view, { profile, send }) => {
       const question = view.questions.find((candidate) => candidate.id === questionId);
       if (!view.started) {

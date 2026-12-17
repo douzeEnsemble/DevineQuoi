@@ -5,7 +5,7 @@ export function playerQuestion(over: Partial<PlayerQuestion> = {}): PlayerQuesti
 }
 
 export function playerView(over: Partial<PlayerView> = {}): PlayerView {
-  return { code: "ABC123", title: "Rallye", started: true, me: "Léa", score: null, questions: [playerQuestion()], leaderboard: null, ...over };
+  return { code: "ABC123", title: "Rallye", started: true, me: "Léa", score: null, questions: [playerQuestion()], leaderboard: null, navigation: true, ...over };
 }
 
 export function adminQuestion(over: Partial<AdminQuestion> = {}): AdminQuestion {
@@ -13,5 +13,5 @@ export function adminQuestion(over: Partial<AdminQuestion> = {}): AdminQuestion 
 }
 
 export function adminView(over: Partial<AdminView> = {}): AdminView {
-  return { code: "ABC123", title: "Rallye", started: false, leaderboardOpen: false, questions: [], players: [], leaderboard: [], ...over };
+  return { code: "ABC123", title: "Rallye", started: false, leaderboardOpen: false, navigation: true, questions: [], players: [], leaderboard: [], ...over };
 }

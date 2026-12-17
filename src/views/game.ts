@@ -55,25 +55,31 @@ export function mountGame(root: HTMLElement, code: string, deps: Deps): () => vo
     body: (view, { profile }) => {
       if (!view.started) return [h("h1", {}, view.title), h("p", {}, "La partie n'a pas encore commencé. Cette page se mettra à jour toute seule.")];
       const finished = view.questions.length > 0 && view.questions.every((question) => question.revealed);
-      const answered = view.questions.filter((question) => question.choice !== null).length;
+      const answeredList = view.questions.filter((question) => question.choice !== null);
+      const answered = answeredList.length;
+      // Navigation coupée : on ne montre que ce à quoi le joueur a répondu, pas ce qui reste à trouver.
+      const free = view.navigation;
+      const shown = free ? view.questions : answeredList;
       return [
         h("h1", {}, view.title),
-        h("p", { class: "hint" }, `Code de la partie : ${code} · ${answered} question${answered > 1 ? "s" : ""} répondue${answered > 1 ? "s" : ""} sur ${view.questions.length}`),
+        h("p", { class: "hint" }, `Code de la partie : ${code} · ${answered} question${answered > 1 ? "s" : ""} répondue${answered > 1 ? "s" : ""}${free ? ` sur ${view.questions.length}` : ""}`),
         // Le sommet de la page : le rang, dès que le classement est ouvert.
         view.leaderboard && rankLine(view.leaderboard, view.me),
         view.score && view.score.total > 0 && h("p", { class: "verdict" }, `Ton score : ${view.score.points} sur ${view.score.total} quiz.`),
         finished && h("p", {}, "C'est fini : toutes les questions sont dévoilées. Merci d'avoir joué !"),
         finished && !view.leaderboard && h("p", { class: "hint" }, "Si l'organisateur ouvre le classement, il s'affichera ici : garde cette page."),
-        h("h2", {}, "Les questions"),
-        h(
+        h("h2", {}, free ? "Les questions" : "Mes réponses"),
+        !free && answered === 0 && h("p", {}, "Tu n'as encore répondu à aucune question : scanne le QR code d'un objet."),
+        shown.length > 0 &&
+          h(
           "ol",
           { class: "plain-list" },
-          ...view.questions.map((question, index) =>
+          ...shown.map((question) =>
             h(
               "li",
               { class: "row" },
               // Le même numéro que sur le QR code posé près de l'objet.
-              h("a", { href: routeHash({ name: "question", code, questionId: question.id }) }, fr(`Question ${index + 1} · ${question.text}`)),
+              h("a", { href: routeHash({ name: "question", code, questionId: question.id }) }, fr(`Question ${view.questions.indexOf(question) + 1} · ${question.text}`)),
               // La première question encore à faire est signalée à la place de « À répondre » : une seule pastille.
               h("span", { class: "states" }, h("span", { class: `badge${statusClass(question)}` }, status(question))),
             ),

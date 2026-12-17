@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addProfile } from "../lib/profiles";
 import { fakeConnection } from "../test/fakeConnection";
 import { playerQuestion, playerView } from "../test/factories";
+import { fr } from "../lib/typo";
 import { mountGame } from "./game";
 
 let root: HTMLElement;
@@ -51,6 +52,25 @@ describe("vue d'ensemble", () => {
     expect(body().querySelector("a.btn")).toBeNull();
     expect(Array.from(body().querySelectorAll("ol li")).map((li) => li.querySelectorAll(".badge").length)).toEqual([1, 1, 1, 1]);
     expect(body().querySelector("h2")!.textContent).toBe("Les questions");
+  });
+
+  it("navigation coupée : ne liste que les réponses du joueur, sans dire combien il en reste", () => {
+    connection.emitView(
+      playerView({
+        navigation: false,
+        questions: [playerQuestion({ id: "q1abcdef", text: "Un" }), playerQuestion({ id: "q2abcdef", text: "Deux", choice: 1 }), playerQuestion({ id: "q3abcdef", text: "Trois" })],
+      }),
+    );
+    expect(Array.from(body().querySelectorAll("h2")).map((el) => el.textContent)).toEqual(["Mes réponses"]);
+    expect(Array.from(body().querySelectorAll("ol a")).map((a) => [a.textContent, a.getAttribute("href")])).toEqual([[fr("Question 2 · Deux"), "#/q/ABC123/q2abcdef"]]);
+    expect(body().querySelector(".hint")!.textContent).toBe("Code de la partie : ABC123 · 1 question répondue");
+    expect(body().textContent).not.toContain("scanne le QR code");
+  });
+
+  it("navigation coupée et rien de répondu : invite à scanner un objet, sans liste vide", () => {
+    connection.emitView(playerView({ navigation: false }));
+    expect(body().textContent).toContain("Tu n'as encore répondu à aucune question : scanne le QR code d'un objet.");
+    expect(body().querySelector("ol")).toBeNull();
   });
 
   it("dit que c'est fini quand tout est dévoilé", () => {
