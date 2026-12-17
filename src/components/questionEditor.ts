@@ -47,7 +47,7 @@ export function questionEditor(onSubmit: (input: QuestionInput, editing: boolean
   placeInput.addEventListener("input", () => {
     place = placeInput.value;
   });
-  const placeBlock = h("details", { class: "place-block" }, h("summary", {}, "Où est l'objet ? (facultatif)"), h("label", { for: "q-place" }, "Jamais montré aux joueurs"), placeInput);
+  const placeBlock = h("details", { class: "place-block" }, h("summary", {}, "Où est l'objet ? (facultatif)"), h("label", { for: "q-place" }, "Imprimé sur la carte du QR code, jamais dans les questions"), placeInput);
   const shuffleBox = h("input", { id: "q-shuffle", type: "checkbox" });
   const rows = h("div", { class: "answer-rows" });
   const add = h("button", { type: "button", class: "btn" }, "Ajouter une réponse");

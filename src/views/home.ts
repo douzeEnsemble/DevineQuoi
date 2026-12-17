@@ -58,7 +58,7 @@ export function mountHome(root: HTMLElement, { navigate }: Pick<Deps, "navigate"
   replaceChildren(
     root,
     h("h1", {}, "Réponds maintenant, découvre plus tard"),
-    h("p", { class: "lead" }, "Un quiz d'objets : un QR code par objet, et le résultat arrive au dévoilement."),
+    h("p", { class: "lead" }, "Un quiz d'objets réels : scanne le QR code posé près d'un objet, réponds, et découvre le résultat quand l'organisateur le dévoile."),
     h("section", { class: "card" }, h("h2", {}, "Organiser une partie"), createForm, error),
     h("section", { class: "card" }, h("h2", {}, "Rejoindre une partie"), h("p", { class: "hint" }, "Le plus simple : scanne le QR code d'un objet. Sinon, tape le code de la partie (4 à 10 lettres ou chiffres)."), joinForm),
     owned.length > 0 &&

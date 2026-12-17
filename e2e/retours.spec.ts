@@ -79,7 +79,7 @@ test("une question non enregistrée est signalée et empêche de démarrer", asy
 test("on copie une question, réponses comprises", async ({ page }) => {
   const { admin } = await createGame(page);
   await addQuestion(admin, "Quel objet ?", ["Un chat", "Un chien", "Un lapin"], { correct: 1 });
-  await admin.locator("ol.cards > li").first().getByText("Autres actions").click();
+  await admin.locator("ol.cards > li").first().locator("details.more > summary").click();
   await admin.locator("ol.cards > li").first().getByRole("button", { name: "Copier", exact: true }).click();
   const cards = admin.locator("ol.cards > li");
   await expect(cards).toHaveCount(2);
@@ -120,7 +120,7 @@ test("après le démarrage, une coquille se corrige tant que personne n'a répon
   await addQuestion(admin, "Autre ?", ["C", "D"], { correct: 1 });
   await startGame(admin);
   const first = admin.locator("ol.cards > li").first();
-  await first.getByText("Autres actions").click();
+  await first.locator("details.more > summary").click();
   await first.getByRole("button", { name: "Corriger" }).click();
   await admin.fill("#q-text", "Une coquille ?");
   await admin.getByRole("button", { name: "Enregistrer" }).click();
@@ -132,6 +132,6 @@ test("après le démarrage, une coquille se corrige tant que personne n'a répon
   await validateAnswer(player);
   await expect(player.getByText("Réponse enregistrée")).toBeVisible();
   await expect(admin.locator("ol.cards > li").first().getByRole("button", { name: "Corriger" })).toHaveCount(0);
-  await admin.locator("ol.cards > li").nth(1).getByText("Autres actions").click();
+  await admin.locator("ol.cards > li").nth(1).locator("details.more > summary").click();
   await expect(admin.locator("ol.cards > li").nth(1).getByRole("button", { name: "Corriger" })).toBeVisible();
 });

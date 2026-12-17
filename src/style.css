@@ -666,3 +666,19 @@ main > a, .page-body > a { display: inline-flex; align-items: center; min-height
 .banner span { display: block; }
 /* Classement : ma ligne a la forme d'un billet. */
 .ranking .is-me { border: 2px dashed var(--accent-ink); border-radius: var(--radius-md); padding: 0.4rem 0.8rem; font-weight: 800; }
+
+/* 11e passe. */
+/* Étapes : fait, en cours, à venir, comme un parcours et non comme des liens. */
+.steps { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; }
+.steps span { display: inline-flex; align-items: center; gap: 0.35rem; text-decoration: none; color: var(--text-soft); font-weight: 500; }
+.steps b { display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border: 2px solid var(--text-soft); border-radius: 999px; font-size: 0.8rem; }
+.steps .is-current { color: var(--text); font-weight: 800; text-decoration: none; }
+.steps .is-current b { background: var(--accent); border-color: var(--accent); color: #000; }
+.steps .is-done b { border-color: var(--accent-ink); color: var(--accent-ink); }
+/* La question à dévoiler en premier se voit d'un coup d'œil. */
+.card.is-next { border-color: var(--accent-ink); border-width: 2px; }
+/* Dans la répartition, le poids va à la bonne réponse. */
+.result.is-mine .result-count { font-weight: inherit; }
+.result.is-correct .result-count { font-weight: 800; }
+.next-info { max-width: 28rem; }
+.page-body:has(.next-bar) { padding-bottom: 7rem; }
