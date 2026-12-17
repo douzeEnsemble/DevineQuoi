@@ -39,18 +39,35 @@ describe("sans profil", () => {
     mount();
     expect(document.title).toBe("Jouer · DevineQuoi");
     expect(root.querySelector("h1")!.textContent).toBe("Bienvenue !");
-    expect(connect).not.toHaveBeenCalled();
+    // Un coup d'œil de spectateur, pour dire quelle partie on rejoint ; rien n'est inscrit.
+    expect(connect).toHaveBeenCalledExactlyOnceWith("ABC123", { type: "hello" });
     root.querySelector("input")!.value = "Léa";
     root.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
     const profile = currentProfile()!;
     expect(profile.name).toBe("Léa");
-    expect(connect).toHaveBeenCalledExactlyOnceWith("ABC123", { type: "hello", playerId: profile.id });
-    expect(connection.connect).toHaveBeenCalledOnce();
+    expect(connection.disconnect).toHaveBeenCalledOnce();
+    expect(connect).toHaveBeenLastCalledWith("ABC123", { type: "hello", playerId: profile.id });
+    expect(connection.connect).toHaveBeenCalledTimes(2);
     expect(root.querySelector("h1")).toBeNull();
   });
 
-  it("rend une fonction de nettoyage sans effet", () => {
-    expect(mount()()).toBeUndefined();
+  it("dit quelle partie on rejoint, une fois connue", () => {
+    mount();
+    expect(root.querySelector(".hint")!.textContent).toBe("Tu rejoins la partie ABC123.");
+    connection.emitView(playerView({ title: "Rallye du jardin" }));
+    expect(root.querySelector(".hint")!.textContent).toBe("Tu rejoins « Rallye du jardin » (partie ABC123).");
+  });
+
+  it("prévient tout de suite si la partie n'existe pas", () => {
+    mount();
+    connection.emitGone();
+    expect(root.querySelector("h1")!.textContent).toBe("Partie introuvable");
+    expect(document.title).toBe("Partie introuvable · DevineQuoi");
+  });
+
+  it("coupe le coup d'œil au nettoyage", () => {
+    mount()();
+    expect(connection.disconnect).toHaveBeenCalledOnce();
   });
 });
 
@@ -71,6 +88,30 @@ describe("avec un profil", () => {
     expect(document.title).toBe("Titre Rallye · DevineQuoi");
     expect(playedGames()).toEqual([{ code: "ABC123", title: "Rallye" }]);
     expect(body).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: "Rallye" }), expect.objectContaining({ profile: currentProfile() }));
+  });
+
+  it("garde en haut de page l'avis d'une réponse effacée, jusqu'à ce qu'on réponde de nouveau", () => {
+    mount();
+    connection.emitView(playerView({ questions: [playerQuestion({ text: "Que voit-on ?", choice: 1 })] }));
+    const notice = () => root.querySelector(".warning")!.textContent;
+    expect(notice()).toBe("");
+    connection.emitView(playerView({ questions: [playerQuestion({ text: "Que voit-on ?", choice: null })] }));
+    expect(notice()).toBe("L'organisateur a rouvert ta réponse : réponds de nouveau à « Que voit-on ? ».");
+    connection.emitView(playerView({ title: "Autre", questions: [playerQuestion({ text: "Que voit-on ?", choice: null })] }));
+    expect(notice()).toContain("réponds de nouveau");
+    connection.emitView(playerView({ questions: [playerQuestion({ text: "Que voit-on ?", choice: 0 })] }));
+    expect(notice()).toBe("");
+    // Une question fermée entre-temps ne se répond plus : l'avis tombe aussi.
+    connection.emitView(playerView({ questions: [playerQuestion({ text: "Que voit-on ?", choice: null })] }));
+    expect(notice()).toContain("réponds de nouveau");
+    connection.emitView(playerView({ questions: [playerQuestion({ text: "Que voit-on ?", choice: null, closed: true })] }));
+    expect(notice()).toBe("");
+  });
+
+  it("place le bandeau sous la page, pour qu'il ne la pousse jamais", () => {
+    mount();
+    connection.emitView(playerView());
+    expect(Array.from(root.children).slice(1, 3).map((child) => child.className)).toEqual(["page-body", "banner-slot"]);
   });
 
   it("transmet les messages à la connexion", () => {
@@ -112,7 +153,7 @@ describe("avec un profil", () => {
   it("affiche l'erreur du serveur en français", () => {
     mount();
     connection.emitError("closed");
-    expect(root.querySelector(".error")!.textContent).toBe("Les réponses à cette question sont closes.");
+    expect(root.querySelector(".error")!.textContent).toBe("Les réponses à cette question sont fermées.");
     expect(root.querySelector(".error")!.getAttribute("role")).toBe("alert");
   });
 
@@ -153,13 +194,13 @@ describe("avec un profil", () => {
 describe("structure", () => {
   it("a une structure exacte : accueil du joueur, page connectée, partie introuvable", () => {
     mount();
-    expect(root.innerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<h1>Bienvenue !</h1><p>Choisis un prénom ou un pseudo : il apparaîtra dans le classement.</p><form class="inline-form"><label for="profile-name-N">Ton prénom ou ton pseudo</label><input id="profile-name-N" type="text" maxlength="24" required="" autocomplete="nickname"><button type="submit" class="btn primary">Jouer</button></form>"`);
+    expect(root.innerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<h1>Bienvenue !</h1><p class="hint">Tu rejoins la partie ABC123.</p><p>Choisis un prénom ou un pseudo : tous les joueurs le verront, et il apparaîtra dans le classement.</p><form class="inline-form" novalidate=""><label for="profile-name-N">Ton prénom ou ton pseudo</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Jouer</button></form>"`);
     addProfile("Léa");
     mount();
-    expect(root.innerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<div class="page-body"></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Tu joues en tant que Léa</summary><form class="inline-form"><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" required="" autocomplete="nickname"><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
+    expect(root.innerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<p class="warning" role="status"></p><div class="page-body"></div><div class="banner-slot"></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Changer de joueur (tu es Léa)</summary><form class="inline-form" novalidate=""><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
     connection.emitStatus(false);
     connection.emitError("full");
-    expect(root.innerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<div class="page-body"></div><p class="error" role="alert">La partie est complète.</p><p class="hint" role="status">Connexion perdue, nouvelle tentative…</p><details class="switcher"><summary>Tu joues en tant que Léa</summary><form class="inline-form"><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" required="" autocomplete="nickname"><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
+    expect(root.innerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<p class="warning" role="status"></p><div class="page-body"></div><div class="banner-slot"></div><p class="error" role="alert">La partie est complète.</p><p class="hint" role="status">Connexion perdue, nouvelle tentative…</p><details class="switcher"><summary>Changer de joueur (tu es Léa)</summary><form class="inline-form" novalidate=""><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
     connection.emitGone();
     expect(root.querySelector(".page-body")!.innerHTML).toMatchInlineSnapshot(`"<h1>Partie introuvable</h1><p>Vérifie le code ou rescanne le QR code.</p><a href="#/">Retour à l'accueil</a>"`);
   });

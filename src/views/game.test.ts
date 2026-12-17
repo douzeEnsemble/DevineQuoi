@@ -41,27 +41,33 @@ describe("vue d'ensemble", () => {
     );
     expect(document.title).toBe("Rallye · DevineQuoi");
     expect(Array.from(body().querySelectorAll("ol li")).map((li) => li.textContent)).toEqual([
-      "Un Résultat dévoilé",
-      "Deux Répondu",
-      "Trois Réponses closes",
-      "Quatre À répondre",
+      "Question 1 · UnRésultat dévoilé",
+      "Question 2 · DeuxRépondu",
+      "Question 3 · TroisRéponses fermées",
+      "Question 4 · QuatreÀ répondre",
     ]);
     expect(Array.from(body().querySelectorAll("ol li a")).map((a) => a.getAttribute("href"))).toEqual(["#/q/ABC123/q1abcdef", "#/q/ABC123/q2abcdef", "#/q/ABC123/q3abcdef", "#/q/ABC123/q4abcdef"]);
-    expect(body().querySelector("a.btn")!.getAttribute("href")).toBe("#/q/ABC123/q4abcdef");
-    expect(body().querySelector("a.btn")!.textContent).toBe("Question suivante");
+    // Plus de bouton qui double la liste, et une seule pastille d'état par ligne.
+    expect(body().querySelector("a.btn")).toBeNull();
+    expect(Array.from(body().querySelectorAll("ol li")).map((li) => li.querySelectorAll(".badge").length)).toEqual([1, 1, 1, 1]);
     expect(body().querySelector("h2")!.textContent).toBe("Les questions");
   });
 
-  it("ne propose rien quand tout est répondu", () => {
-    connection.emitView(playerView({ questions: [playerQuestion({ choice: 0 })] }));
-    expect(body().querySelector("a.btn")).toBeNull();
+  it("dit que c'est fini quand tout est dévoilé", () => {
+    connection.emitView(playerView({ questions: [playerQuestion({ revealed: true, closed: true, choice: 0 })] }));
+    expect(body().textContent).toContain("C'est fini : toutes les questions sont dévoilées. Merci d'avoir joué !");
+    expect(body().querySelector(".hint:last-of-type")!.textContent).toContain("Si l'organisateur ouvre le classement");
+    connection.emitView(playerView({ questions: [playerQuestion({ revealed: true, closed: true, choice: 0 })], leaderboard: [{ name: "Léa", points: 1 }] }));
+    expect(body().textContent).not.toContain("Si l'organisateur ouvre le classement");
+    connection.emitView(playerView({ questions: [playerQuestion({ revealed: true, closed: true, choice: 0 }), playerQuestion({ id: "q2abcdef" })] }));
+    expect(body().textContent).not.toContain("C'est fini");
   });
 
   it("montre le score seulement s'il y a des quiz dévoilés", () => {
     connection.emitView(playerView({ score: { points: 0, total: 0 } }));
     expect(body().querySelector(".verdict")).toBeNull();
     connection.emitView(playerView({ score: { points: 2, total: 3 } }));
-    expect(body().querySelector(".verdict")!.textContent).toBe("Ton score : 2 sur 3.");
+    expect(body().querySelector(".verdict")!.textContent).toBe("Ton score : 2 sur 3 quiz.");
     connection.emitView(playerView({ score: null, title: "Autre" }));
     expect(body().querySelector(".verdict")).toBeNull();
   });
@@ -71,7 +77,57 @@ describe("vue d'ensemble", () => {
     expect(Array.from(body().querySelectorAll("h2")).map((h2) => h2.textContent)).toEqual(["Les questions"]);
     connection.emitView(playerView({ leaderboard: [{ name: "Zoé", points: 2 }, { name: "Léa", points: 1 }] }));
     expect(Array.from(body().querySelectorAll("h2")).map((h2) => h2.textContent)).toEqual(["Les questions", "Classement"]);
-    expect(Array.from(body().querySelectorAll("section li")).map((li) => li.textContent)).toEqual(["Zoé : 2", "Léa : 1"]);
+    expect(Array.from(body().querySelectorAll("section li")).map((li) => li.textContent)).toEqual(["1er · Zoé : 2", "2e · Léa : 1 (toi)"]);
+    expect(body().querySelector(".stamp")!.textContent).toBe("Tu es 2e sur 2");
+    connection.emitView(playerView({ leaderboard: [{ name: "Léa", points: 3 }, { name: "Zoé", points: 2 }] }));
+    expect(body().querySelector(".stamp")!.textContent).toBe("Tu es 1er sur 2");
+    connection.emitView(playerView({ me: null, leaderboard: [{ name: "Zoé", points: 2 }] }));
+    expect(body().querySelector(".stamp")).toBeNull();
+  });
+
+  it("ne départage pas les égalités : « à égalité »", () => {
+    connection.emitView(playerView({ leaderboard: [{ name: "Zoé", points: 2 }, { name: "Ana", points: 0 }, { name: "Léa", points: 0 }] }));
+    expect(body().querySelector(".stamp")!.textContent).toBe("Tu es 2e sur 3");
+    expect(body().querySelector(".stamp + .hint")!.textContent).toBe("À égalité avec Ana.");
+    connection.emitView(playerView({ leaderboard: [{ name: "Léa", points: 1 }, { name: "Ana", points: 1 }] }));
+    expect(body().querySelector(".stamp")!.textContent).toBe("Tu es 1er sur 2");
+    expect(body().querySelector(".stamp + .hint")!.textContent).toBe("À égalité avec Ana.");
+    connection.emitView(playerView({ leaderboard: [{ name: "Léa", points: 2 }, { name: "Ana", points: 1 }] }));
+    expect(body().querySelector(".stamp + .hint")).toBeNull();
+  });
+
+  it("marque le bilan comme le tampon : plein si réussie, en pointillés si ratée", () => {
+    const result = { counts: [1, 1, 0], correct: 1 };
+    connection.emitView(
+      playerView({
+        questions: [
+          playerQuestion({ id: "q1abcdef", revealed: true, closed: true, choice: 1, result }),
+          playerQuestion({ id: "q2abcdef", revealed: true, closed: true, choice: 0, result }),
+          playerQuestion({ id: "q3abcdef" }),
+        ],
+      }),
+    );
+    expect(Array.from(body().querySelectorAll("ol li .badge")).map((badge) => badge.className)).toEqual(["badge badge-won", "badge badge-missed", "badge"]);
+  });
+
+  it("donne à ma ligne du classement la forme d'un billet", () => {
+    connection.emitView(playerView({ leaderboard: [{ name: "Zoé", points: 2 }, { name: "Léa", points: 1 }] }));
+    expect(Array.from(body().querySelectorAll("ul.ranking > li")).map((li) => li.className)).toEqual(["", "is-me"]);
+  });
+
+  it("dit mon bilan sur chaque question dévoilée", () => {
+    const result = (correct: number | null) => ({ counts: [1, 1, 0], correct });
+    connection.emitView(
+      playerView({
+        questions: [
+          playerQuestion({ id: "q1abcdef", text: "Un", revealed: true, closed: true, choice: 1, result: result(1) }),
+          playerQuestion({ id: "q2abcdef", text: "Deux", revealed: true, closed: true, choice: 0, result: result(1) }),
+          playerQuestion({ id: "q3abcdef", text: "Trois", revealed: true, closed: true, choice: null, result: result(1) }),
+          playerQuestion({ id: "q4abcdef", text: "Quatre", kind: "poll", revealed: true, closed: true, choice: 2, result: result(null) }),
+        ],
+      }),
+    );
+    expect(Array.from(body().querySelectorAll("ol li .badge")).map((badge) => badge.textContent)).toEqual(["Réussie", "Ratée", "Pas répondu", "Résultat du sondage"]);
   });
 
   it("propose les notifications aux joueurs inscrits seulement", async () => {
@@ -94,6 +150,6 @@ describe("structure", () => {
         leaderboard: [{ name: "Léa", points: 1 }],
       }),
     );
-    expect(root.innerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<div class="page-body"><h1>Rallye</h1><p class="verdict">Ton score : 1 sur 2.</p><p><a class="btn primary" href="#/q/ABC123/q2abcdef">Question suivante</a></p><h2>Les questions</h2><ol class="plain-list"><li><a href="#/q/ABC123/q1abcdef">Un</a> <span class="badge">Répondu</span></li><li><a href="#/q/ABC123/q2abcdef">Deux</a> <span class="badge">À répondre</span></li></ol><section><h2>Classement</h2><ol><li>Léa : 1</li></ol></section><div class="notify"><button type="button" class="btn">Me prévenir des résultats</button><p class="hint">Les notifications ne concernent que ce jeu.</p></div></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Tu joues en tant que Léa</summary><form class="inline-form"><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" required="" autocomplete="nickname"><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
+    expect(root.innerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<p class="warning" role="status"></p><div class="page-body"><h1>Rallye</h1><p class="hint">Code de la partie : ABC123 · 1 question répondue sur 2</p><div><p class="stamp stamp-big stamp-won">Tu es 1<sup>er</sup> sur 1</p></div><p class="verdict">Ton score : 1 sur 2 quiz.</p><h2>Les questions</h2><ol class="plain-list"><li class="row"><a href="#/q/ABC123/q1abcdef">Question 1 · Un</a><span class="states"><span class="badge">Répondu</span></span></li><li class="row"><a href="#/q/ABC123/q2abcdef">Question 2 · Deux</a><span class="states"><span class="badge">À répondre</span></span></li></ol><section><h2>Classement</h2><p class="hint">Un point par bonne réponse à un quiz dévoilé ; les sondages ne comptent pas.</p><ul class="plain-list ranking"><li class="is-me">1er · Léa : 1 (toi)</li></ul></section><div class="notify"><button type="button" class="btn">Me prévenir des résultats</button><p class="hint">Les notifications ne concernent que cette partie.</p></div></div><div class="banner-slot"></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Changer de joueur (tu es Léa)</summary><form class="inline-form" novalidate=""><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
   });
 });
