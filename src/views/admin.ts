@@ -81,11 +81,10 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
   const body = h("div", { class: "page-body" });
   // Après une correction, on ramène le regard à la carte : l'éditeur est en haut de la liste, la carte peut être loin.
   let scrollTarget: string | null = null;
-  const scrollToCard = (id: string) => body.querySelector(`[data-question="${id}"]`)?.scrollIntoView({ block: "center" });
+  const scrollToCard = (id: string | null) => body.querySelector(`[data-question="${id}"]`)?.scrollIntoView({ block: "center" });
   const editor = questionEditor(
     (question, editing) => send({ type: editing ? "updateQuestion" : "addQuestion", question }),
     (id, saved) => {
-      if (id === null) return;
       scrollToCard(id);
       if (saved) scrollTarget = id;
     },
@@ -393,10 +392,8 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
       (buttons.find((button) => button.dataset.move === refocus!.direction && !button.disabled) ?? buttons.find((button) => !button.disabled))?.focus();
       refocus = null;
     }
-    if (scrollTarget !== null) {
-      scrollToCard(scrollTarget);
-      scrollTarget = null;
-    }
+    scrollToCard(scrollTarget);
+    scrollTarget = null;
   }
   connection.onError((code) => {
     error.textContent = errorText(code);

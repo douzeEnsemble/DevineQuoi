@@ -224,6 +224,12 @@ describe("updateQuestion", () => {
     applyMessage(state, { type: "revealQuestion", id: "q2abcd" });
     expect(error(state, { type: "updateQuestion", question: quiz("q2abcd", { kind: "poll", correct: null }) })).toBe("started");
   });
+
+  it("après démarrage, la réponse à une autre question ne bloque pas la correction", () => {
+    const state = joined();
+    applyMessage(state, { type: "answer", playerId: P1, questionId: "q1abcd", choice: 0 });
+    expect(error(state, { type: "updateQuestion", question: quiz("q2abcd", { text: "Corrigée" }) })).toBe("ok");
+  });
 });
 
 describe("moveQuestion", () => {

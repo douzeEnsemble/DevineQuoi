@@ -434,6 +434,7 @@ describe("lien d'organisateur", () => {
     Object.defineProperty(navigator, "share", { value: share, configurable: true });
     connection.emitView(adminView({ title: "Autre" }));
     button("Partager")!.click();
+    expect(button("Partager").outerHTML).toBe('<button type="button" class="btn">Partager</button>');
     expect(share).toHaveBeenCalledExactlyOnceWith({ title: "Lien d'organisateur DevineQuoi", url: `${location.origin}${location.pathname}#/admin/ABC123/${TOKEN}` });
     Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
   });
@@ -584,6 +585,19 @@ describe("question non enregistrée", () => {
     expect(body().querySelector(".error")!.textContent).toBe("Une question n'est pas enregistrée : enregistre-la ou annule-la avant de démarrer.");
   });
 
+  it("efface ce message dès qu'on démarre pour de bon", () => {
+    mount();
+    connection.emitView(adminView({ questions: [adminQuestion()] }));
+    button("Ajouter une question").click();
+    typeQuestion();
+    confirm("Démarrer la partie", "Confirmer : démarrer");
+    const startError = () => body().querySelector(".actions + .error")!.textContent;
+    expect(startError()).not.toBe("");
+    button("Annuler").click();
+    confirm("Démarrer la partie", "Confirmer : démarrer");
+    expect(startError()).toBe("");
+  });
+
   it("démarre normalement une fois la saisie annulée, et efface le message", () => {
     mount();
     connection.emitView(adminView({ questions: [adminQuestion()] }));
@@ -684,10 +698,21 @@ describe("corriger, déplacer, rouvrir", () => {
     expect(body().querySelector("h1")!.textContent).not.toBe("Autre titre");
     expect(button("Confirmer : dévoiler la question 2")).toBeDefined();
     connection.emitView(started({ title: "Titre plus récent" }));
-    vi.advanceTimersByTime(CONFIRM_DELAY_MS + 100);
+    vi.advanceTimersByTime(CONFIRM_DELAY_MS + 50);
+    expect(body().querySelector("h1")!.textContent).not.toBe("Titre plus récent");
+    vi.advanceTimersByTime(60);
     expect(body().querySelector("h1")!.textContent).toBe("Titre plus récent");
     expect(button("Confirmer : dévoiler la question 2")).toBeUndefined();
     vi.useRealTimers();
+  });
+
+  it("n'applique pas les blocs dépliés d'une autre page quand leur nombre change", () => {
+    mount();
+    connection.emitView(adminView({ questions: [adminQuestion()] }));
+    const rename = Array.from(body().querySelectorAll<HTMLDetailsElement>("details:not(.owner-link)")).find((d) => d.textContent!.startsWith("Renommer"))!;
+    rename.open = true;
+    connection.emitView(started());
+    expect(Array.from(body().querySelectorAll<HTMLDetailsElement>("details:not(.owner-link)")).some((d) => d.open)).toBe(false);
   });
 
   it("affiche tout de suite la vue quand plus rien n'est armé, et garde les blocs dépliés", () => {
@@ -734,6 +759,7 @@ describe("8e passe : correction, ordre, classement", () => {
     button("Annuler").click();
     expect(scroll).toHaveBeenCalledOnce();
     expect(scroll.mock.contexts[0]).toBe(body().querySelector('[data-question="q1abcd9z"]'));
+    expect(scroll).toHaveBeenCalledWith({ block: "center" });
     scroll.mockClear();
     button("Corriger").click();
     body().querySelector("form.editor")!.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -744,6 +770,47 @@ describe("8e passe : correction, ordre, classement", () => {
     expect(scroll).toHaveBeenCalledTimes(2);
   });
 
+  it("n'oublie pas la carte quand on abandonne une correction, et supporte une carte disparue", () => {
+    mount();
+    connection.emitView(started());
+    const scroll = vi.mocked(Element.prototype.scrollIntoView);
+    scroll.mockClear();
+    button("Corriger").click();
+    button("Annuler").click();
+    expect(scroll).toHaveBeenCalledOnce();
+    connection.emitView(started({ title: "Après" }));
+    expect(scroll).toHaveBeenCalledOnce();
+    button("Corriger").click();
+    body().querySelector("form.editor")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(() => connection.emitView(started({ questions: [adminQuestion({ id: "q2abcd9z", text: "Deux" })] }))).not.toThrow();
+  });
+
+  it("marque les gestes repliés comme des boutons ordinaires", () => {
+    mount();
+    connection.emitView(started());
+    const labels = (card: number) => Array.from(body().querySelectorAll("ol.cards > li")[card].querySelectorAll("details.more button")).map((b) => b.outerHTML);
+    expect(labels(0)[0]).toBe('<button type="button" class="btn">Corriger</button>');
+    expect(labels(1).find((html) => html.includes("Dévoiler"))).toContain('class="btn"');
+  });
+
+  it("nomme la question à dévoiler sur la barre du bas, une fois armée", () => {
+    mount();
+    connection.emitView(started({ questions: [adminQuestion({ revealed: true, closed: true }), adminQuestion({ id: "q2abcd9z", text: "Deux" })] }));
+    const bar = body().querySelector<HTMLButtonElement>(".next-bar button")!;
+    expect(bar.textContent).toBe("Dévoiler la question 2");
+    bar.click();
+    expect(bar.textContent).toBe("Confirmer : question 2");
+  });
+
+  it("dit l'effet d'« Effacer ses réponses » seulement s'il y a des joueurs et des questions cachées", () => {
+    mount();
+    const hint = () => texts(".hint").some((t) => t!.startsWith("« Effacer ses réponses »"));
+    connection.emitView(started({ players: [] }));
+    expect(hint()).toBe(false);
+    connection.emitView(started());
+    expect(hint()).toBe(true);
+  });
+
   it("garde « Dévoiler » pour les questions hors ordre ; la prochaine passe par la barre du bas", () => {
     mount();
     connection.emitView(started());
@@ -751,6 +818,15 @@ describe("8e passe : correction, ordre, classement", () => {
     expect(Array.from(cards[0].querySelectorAll(":scope > p:first-of-type .badge")).map((badge) => badge.textContent)).toEqual(["Quiz", "Réponses ouvertes", "Prochaine à dévoiler"]);
     expect(Array.from(cards[0].querySelectorAll("button")).map((b) => b.textContent)).not.toContain("Dévoiler");
     expect(Array.from(cards[1].querySelectorAll("button")).map((b) => b.textContent)).toContain("Dévoiler");
+  });
+
+  it("dit « Aucun joueur pour l'instant » quand un quiz est dévoilé sans classement, et le classement ouvert une fois tout dévoilé", () => {
+    mount();
+    connection.emitView(started({ questions: [adminQuestion({ revealed: true, closed: true })], players: [], leaderboard: [] }));
+    const hint = (text: string) => Array.from(body().querySelectorAll("p.hint")).some((p) => p.textContent === text);
+    expect(hint("Aucun joueur pour l'instant.")).toBe(true);
+    connection.emitView(started({ questions: [adminQuestion({ revealed: true, closed: true })], leaderboardOpen: true }));
+    expect(hint("Tout est dévoilé et le classement est ouvert aux joueurs.")).toBe(true);
   });
 
   it("garde le classement muet tant qu'aucun quiz n'est dévoilé", () => {

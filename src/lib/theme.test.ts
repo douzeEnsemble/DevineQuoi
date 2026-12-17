@@ -18,6 +18,13 @@ describe("theme", () => {
       expect(getThemePreference()).toBe("dark");
     });
 
+    it("lit « light » et « dark » telles quelles", () => {
+      localStorage.setItem("dq:theme", "light");
+      expect(getThemePreference()).toBe("light");
+      localStorage.setItem("dq:theme", "dark");
+      expect(getThemePreference()).toBe("dark");
+    });
+
     it("retombe sur \"system\" si la valeur stockée est invalide", () => {
       localStorage.setItem("dq:theme", "bleu-nuit");
       expect(getThemePreference()).toBe("system");

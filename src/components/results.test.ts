@@ -42,6 +42,15 @@ describe("ordre d'affichage", () => {
   });
 });
 
+describe("résultats : étiquettes", () => {
+  it("pose les pastilles « Bonne réponse » et « Ta réponse » dans un conteneur dédié", () => {
+    const [first, second, third] = resultList(["A", "B", "C"], [0, 2, 0], { correct: 1, mine: 0 }).children;
+    expect(first.querySelector(".result-tags")!.textContent).toBe("Ta réponse");
+    expect(second.querySelector(".result-tags")!.textContent).toBe("✓ Bonne réponse");
+    expect(third.querySelector(".result-tags")).toBeNull();
+  });
+});
+
 describe("résultats : classe has-correct", () => {
   it("n'est posée que s'il y a une bonne réponse, pour effacer les barres des autres", () => {
     expect(resultList(["A", "B"], [1, 1], { correct: 0, mine: null }).className).toBe("results has-correct");

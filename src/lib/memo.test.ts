@@ -30,6 +30,11 @@ describe("lien d'organisateur mis de côté", () => {
     expect(ownerKeySaved("AUTRE1")).toBe(false);
   });
 
+  it("se range sous une clé nommée par la partie", () => {
+    markOwnerKeySaved("ABC123");
+    expect(localStorage.getItem("dq:key-saved:ABC123")).toBe("true");
+  });
+
   it("ne prend pas une valeur étrangère pour un « oui »", () => {
     localStorage.setItem("dq:key-saved:ABC123", '"oui"');
     expect(ownerKeySaved("ABC123")).toBe(false);

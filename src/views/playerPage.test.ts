@@ -63,6 +63,7 @@ describe("sans profil", () => {
     connection.emitGone();
     expect(root.querySelector("h1")!.textContent).toBe("Partie introuvable");
     expect(document.title).toBe("Partie introuvable · DevineQuoi");
+    expect(root.innerHTML).toBe('<h1>Partie introuvable</h1><p>Vérifie le code ou rescanne le QR code.</p><a href="#/">Retour à l\'accueil</a>');
   });
 
   it("coupe le coup d'œil au nettoyage", () => {
@@ -108,6 +109,14 @@ describe("avec un profil", () => {
     expect(notice()).toBe("");
   });
 
+  it("nomme chaque question rouverte, séparées par des virgules", () => {
+    mount();
+    const two = (a: number | null, b: number | null) => playerView({ questions: [playerQuestion({ text: "A ?", choice: a }), playerQuestion({ id: "q2abcd9z", text: "B ?", choice: b })] });
+    connection.emitView(two(0, 1));
+    connection.emitView(two(null, null));
+    expect(root.querySelector(".warning")!.textContent).toBe("L'organisateur a rouvert ta réponse : réponds de nouveau à « A ? », « B ? ».");
+  });
+
   it("place le bandeau sous la page, pour qu'il ne la pousse jamais", () => {
     mount();
     connection.emitView(playerView());
@@ -148,6 +157,15 @@ describe("avec un profil", () => {
     expect(document.getElementById("status")!.textContent).toBe("");
     connection.emitView(playerView({ title: "Rallye 2", questions: [playerQuestion({ revealed: true, text: "Déjà là" }), playerQuestion({ id: "q2abcd9z", revealed: true, text: "Nouvelle" })] }));
     expect(document.getElementById("status")!.textContent).toBe("Résultat dévoilé : Nouvelle");
+    // Sans bandeau pour le dire, l'annonce est lue en entier ; avec un bandeau, elle est discrète.
+    expect(document.getElementById("status")!.classList.contains("quiet")).toBe(false);
+  });
+
+  it("annonce discrètement un dévoilement quand un bandeau le montre déjà", () => {
+    mountPlayerPage(root, { code: "ABC123", deps: { navigate: vi.fn(), connect }, title: () => "T", key, body, banner: () => h("a", {}, "b") });
+    connection.emitView(playerView({ questions: [playerQuestion()] }));
+    connection.emitView(playerView({ title: "R2", questions: [playerQuestion({ revealed: true, text: "Nouvelle" })] }));
+    expect(document.getElementById("status")!.classList.contains("quiet")).toBe(true);
   });
 
   it("affiche l'erreur du serveur en français", () => {

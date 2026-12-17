@@ -190,6 +190,35 @@ describe("répondre", () => {
     vi.useRealTimers();
   });
 
+  it("garde la confirmation armée quand un double appui relance le décompte, et ne la laisse pas expirer après un changement ou l'envoi", () => {
+    vi.useFakeTimers();
+    connection.emitView(playerView());
+    const form = root.querySelector("form")!;
+    const button = form.querySelector("button")!;
+    const reflow = vi.spyOn(button, "getBoundingClientRect");
+    root.querySelectorAll<HTMLInputElement>("input[type=radio]")[0].checked = true;
+    const tap = () => form.dispatchEvent(new Event("submit", { cancelable: true }));
+    tap();
+    expect(reflow).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(100);
+    tap();
+    vi.advanceTimersByTime(ANSWER_CONFIRM_DELAY_MS - 50);
+    expect(button.textContent).toBe("Confirmer : « Un chat »");
+    // Un changement de choix désarme : plus d'avis d'expiration à l'échéance de l'ancien délai.
+    form.dispatchEvent(new Event("change", { bubbles: true }));
+    document.getElementById("status")!.textContent = "";
+    vi.advanceTimersByTime(100);
+    expect(document.getElementById("status")!.textContent).toBe("");
+    // L'envoi : le bouton reste « Envoi… », sans retomber à l'expiration de l'ancien délai.
+    tap();
+    vi.advanceTimersByTime(500);
+    tap();
+    expect(button.textContent).toBe("Envoi de ta réponse…");
+    vi.advanceTimersByTime(ANSWER_CONFIRM_DELAY_MS - 400);
+    expect(button.textContent).toBe("Envoi de ta réponse…");
+    vi.useRealTimers();
+  });
+
   it("ne propose pas la question suivante avant d'avoir répondu", () => {
     connection.emitView(playerView({ questions: [playerQuestion(), playerQuestion({ id: "q2abcdef" })] }));
     expect(links()).toEqual([["Toutes les questions", "#/p/ABC123"]]);
@@ -281,6 +310,19 @@ describe("après le dévoilement", () => {
     expect(root.querySelector(".is-correct")).toBeNull();
   });
 
+  it("ne donne pas un tampon de victoire à un sondage sans réponse", () => {
+    connection.emitView(playerView({ questions: [playerQuestion({ kind: "poll", revealed: true, closed: true, choice: null, result: { counts: [1, 0, 0], correct: null } })] }));
+    expect(root.querySelector(".stamp")!.className).toBe("stamp");
+  });
+
+  it("propose la question suivante après un résultat et sur une question fermée", () => {
+    const next = playerQuestion({ id: "q2abcdef" });
+    connection.emitView(playerView({ questions: [playerQuestion({ revealed: true, closed: true, choice: 0, result }), next] }));
+    expect(links()[0]).toEqual(["Question suivante", "#/q/ABC123/q2abcdef"]);
+    connection.emitView(playerView({ questions: [playerQuestion({ closed: true }), next] }));
+    expect(links()[0]).toEqual(["Question suivante", "#/q/ABC123/q2abcdef"]);
+  });
+
   it("dit qu'on n'a pas répondu", () => {
     connection.emitView(playerView({ questions: [playerQuestion({ revealed: true, closed: true, choice: null, result })] }));
     expect(root.querySelector(".stamp")!.textContent).toBe("Pas de réponse");
@@ -305,12 +347,14 @@ describe("bandeau de résultat dévoilé", () => {
     expect(banner()!.textContent).toBe("Résultat dévoiléAutre\u202f?");
     expect(banner()!.tagName).toBe("A");
     expect(banner()!.getAttribute("href")).toBe("#/q/ABC123/q2abcdef");
+    expect(banner()!.querySelector("strong")!.className).toBe("stamp stamp-small");
   });
 
   it("regroupe plusieurs résultats et renvoie à la liste", () => {
     connection.emitView(playerView({ questions: [playerQuestion(), revealedOther("q2abcdef", "A ?"), revealedOther("q3abcdef", "B ?")] }));
     expect(banner()!.textContent).toBe("2 résultats dévoilésVoir la liste");
     expect(banner()!.getAttribute("href")).toBe("#/p/ABC123");
+    expect(banner()!.querySelector("strong")!.className).toBe("stamp stamp-small");
   });
 
   it("apparaît sans effacer la réponse en cours de choix", () => {

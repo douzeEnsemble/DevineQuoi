@@ -47,7 +47,9 @@ describe("prefsGroup", () => {
   it("active et désactive l'affichage adapté", () => {
     const a11y = prefsGroup().querySelector<HTMLButtonElement>(".prefs-body > button")!;
     expect(a11y.getAttribute("aria-pressed")).toBe("false");
+    expect(a11y.textContent).toBe("Affichage adapté : désactivé");
     a11y.click();
+    expect(a11y.textContent).toBe("Affichage adapté : activé");
     expect(a11y.getAttribute("aria-pressed")).toBe("true");
     expect(document.documentElement.hasAttribute("data-a11y")).toBe(true);
     a11y.click();
@@ -66,6 +68,6 @@ describe("prefsGroup", () => {
 
 describe("structure", () => {
   it("a une structure exacte", () => {
-    expect(prefsGroup().outerHTML).toMatchInlineSnapshot(`"<div class="prefs" role="group" aria-label="Réglages d'affichage"><details class="prefs-panel"><summary>Affichage : thème et texte adapté</summary><div class="prefs-body"><div class="theme-choice" role="group" aria-label="Thème"><button type="button" class="btn" aria-pressed="true" title="Suit l'appareil (clair)">Auto</button><button type="button" class="btn" aria-pressed="false" title="">Clair</button><button type="button" class="btn" aria-pressed="false" title="">Sombre</button></div><button type="button" class="btn" aria-pressed="false" title="Texte plus grand, contraste renforcé, animations réduites">Affichage adapté : désactivé</button></div></details></div>"`);
+    expect(prefsGroup().outerHTML).toMatchInlineSnapshot(`"<div class="prefs" role="group" aria-label="Réglages d'affichage"><details class="prefs-panel"><summary>Affichage : thème et texte adapté</summary><div class="prefs-body"><div class="theme-choice" role="group" aria-label="Thème"><button type="button" class="btn" title="Suit l'appareil (clair)" aria-pressed="true">Auto</button><button type="button" class="btn" title="" aria-pressed="false">Clair</button><button type="button" class="btn" title="" aria-pressed="false">Sombre</button></div><button type="button" class="btn" aria-pressed="false" title="Texte plus grand, contraste renforcé, animations réduites">Affichage adapté : désactivé</button></div></details></div>"`);
   });
 });

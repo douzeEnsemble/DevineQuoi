@@ -134,6 +134,26 @@ describe("questionEditor", () => {
     expect(onClose).toHaveBeenLastCalledWith(null, false);
   });
 
+  it("après un ajout : message, focus, pas de fermeture, et rien à fermer tant qu'il n'y a pas de question", () => {
+    const onClose = vi.fn();
+    const editor = questionEditor(onSubmit, onClose);
+    document.body.replaceChildren(editor.element);
+    const field = editor.element.querySelector<HTMLTextAreaElement>("textarea")!;
+    const answers = Array.from(editor.element.querySelectorAll<HTMLInputElement>('input[type="text"][aria-label]'));
+    field.value = "Q ?";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    answers.forEach((input, i) => {
+      input.value = `R${i}`;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    editor.form.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(editor.element.querySelector(".hint")!.textContent).toBe("Question ajoutée. Tu peux en saisir une autre.");
+    expect(document.activeElement).toBe(field);
+    expect(editor.element.querySelector<HTMLButtonElement>("form.editor .actions button:not([type=submit])")!.hidden).toBe(true);
+    expect(editor.element.querySelector("button[type=submit]")!.className).toBe("btn primary");
+  });
+
   it("garde le bloc « Où est l'objet ? » replié tant qu'il est vide, et l'ouvre pour une question qui en a un", () => {
     const { editor, q } = setup();
     expect(q<HTMLDetailsElement>("details.place-block").open).toBe(false);

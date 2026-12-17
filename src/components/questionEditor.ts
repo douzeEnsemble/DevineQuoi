@@ -55,8 +55,8 @@ export function questionEditor(onSubmit: (input: QuestionInput, editing: boolean
   const unsaved = h("p", { class: "warning", role: "status" });
   const error = h("p", { class: "error", role: "alert" });
   const added = h("p", { class: "hint", role: "status" });
-  const submit = h("button", { type: "submit", class: "btn primary" });
-  const cancel = h("button", { type: "button", class: "btn" }, "Annuler");
+  const submit = h("button", { type: "submit" });
+  const cancel = h("button", { type: "button", class: "btn" });
   const form = h(
     "form",
     { class: "editor", novalidate: true },
@@ -196,8 +196,8 @@ export function questionEditor(onSubmit: (input: QuestionInput, editing: boolean
       const savedId = editingId;
       reset();
       if (!adding) onClose(savedId, true);
-      added.textContent = adding ? "Question ajoutée. Tu peux en saisir une autre." : "";
       if (adding) {
+        added.textContent = "Question ajoutée. Tu peux en saisir une autre.";
         opened = true;
         kind = keptKind;
         kindSelect.value = keptKind;
