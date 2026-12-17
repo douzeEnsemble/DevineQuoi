@@ -26,7 +26,7 @@ function a11yText(enabled: boolean): string {
 }
 
 export function prefsGroup(): HTMLElement {
-  const choices = THEMES.map((preference) => h("button", { type: "button", class: "btn", "aria-pressed": "false", title: themeTitle(preference) }, themeText(preference)));
+  const choices = THEMES.map((preference) => h("button", { type: "button", class: "btn", title: themeTitle(preference) }, themeText(preference)));
   const showTheme = (current: ThemePreference) => choices.forEach((button, index) => button.setAttribute("aria-pressed", String(THEMES[index] === current)));
   choices.forEach((button, index) =>
     button.addEventListener("click", () => {

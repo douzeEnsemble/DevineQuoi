@@ -38,11 +38,10 @@ export function rankLine(leaderboard: LeaderboardEntry[], me: string | null): Ch
   // Même grammaire que le tampon du verdict : le rang a la présence d'un résultat.
   // Plein pour le sommet du classement, en simple contour pour les autres places.
   // L'ordinal garde sa minuscule (« 1er », pas « 1ER ») : le suffixe sort des capitales du tampon.
-  const [, number, suffix, rest] = /^(\d+)(er|e)(.*)$/.exec(ordinal(mine))!;
-  const stamp = h("p", { class: `stamp stamp-big${mine.rank === 1 ? " stamp-won" : ""}` }, `Tu es ${number}`, h("sup", {}, suffix), ` sur ${leaderboard.length}`);
+  const stamp = h("p", { class: `stamp stamp-big${mine.rank === 1 ? " stamp-won" : ""}` }, `Tu es ${mine.rank}`, h("sup", {}, mine.rank === 1 ? "er" : "e"), ` sur ${leaderboard.length}`);
   // L'égalité se dit à côté du tampon, avec les noms : « à égalité sur 4 » se lisait mal dans le tampon.
   const others = ranked(leaderboard).filter((row) => row.rank === mine.rank && row.entry.name !== me).map((row) => row.entry.name);
-  return h("div", {}, stamp, rest !== "" && h("p", { class: "hint" }, `À égalité avec ${others.join(", ")}.`));
+  return h("div", {}, stamp, mine.tied && h("p", { class: "hint" }, `À égalité avec ${others.join(", ")}.`));
 }
 
 // Vue d'ensemble de la partie pour un joueur : parcours des questions dans

@@ -8,6 +8,36 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
+describe("confirmButton, détails", () => {
+  it("sans sujet : jamais d'aria-label, même après réarmement ; le délai est posé sur le bouton", () => {
+    const button = confirmButton("Exclure", "Sûr ?", () => {});
+    button.click();
+    expect(button.style.getPropertyValue("--delay")).toBe("4000ms");
+    vi.advanceTimersByTime(4000);
+    expect(button.hasAttribute("aria-label")).toBe(false);
+  });
+
+  it("une fois l'action faite, efface l'invitation, mais pas un autre message", () => {
+    const button = confirmButton("Exclure", "Sûr ?", () => {});
+    button.click();
+    button.click();
+    expect(document.getElementById("status")!.textContent).toBe("");
+    expect(document.getElementById("status")!.classList.contains("quiet")).toBe(true);
+    document.getElementById("status")!.textContent = "Autre";
+    button.click();
+    document.getElementById("status")!.textContent = "Autre";
+    button.click();
+    expect(document.getElementById("status")!.textContent).toBe("Autre");
+  });
+
+  it("fonctionne sans zone de statut", () => {
+    const button = confirmButton("Exclure", "Sûr ?", () => {});
+    button.click();
+    document.getElementById("status")!.remove();
+    expect(() => button.click()).not.toThrow();
+  });
+});
+
 describe("confirmButton", () => {
   it("a le libellé et la classe demandés", () => {
     expect(confirmButton("Exclure", "Sûr ?", () => {}).outerHTML).toBe('<button type="button" class="btn">Exclure</button>');

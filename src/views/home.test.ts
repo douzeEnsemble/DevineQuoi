@@ -122,6 +122,18 @@ describe("accueil", () => {
     expect(input.nextElementSibling!.textContent).toBe("");
   });
 
+  it("efface l'erreur à l'envoi d'un code valide et met le focus sur le champ en cas d'erreur", () => {
+    document.body.append(root);
+    mountHome(root, { navigate });
+    const input = root.querySelector<HTMLInputElement>("#game-code")!;
+    input.value = "ab";
+    submit(forms()[1]);
+    expect(document.activeElement).toBe(input);
+    input.value = "abc123";
+    submit(forms()[1]);
+    expect(input.nextElementSibling!.textContent).toBe("");
+  });
+
   it("rend une fonction de nettoyage", () => {
     expect(mountHome(root, { navigate })()).toBeUndefined();
   });

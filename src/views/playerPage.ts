@@ -94,7 +94,6 @@ function connectPlayer(root: HTMLElement, spec: PlayerPageSpec, profile: Profile
     for (const question of newlyRevealed(previous, view)) announce(`Résultat dévoilé : ${question.text}`, spec.banner !== undefined);
     for (const question of reopened(previous, view)) reopenedIds.add(question.id);
     const waiting = view.questions.filter((question) => reopenedIds.has(question.id) && question.choice === null && !question.closed);
-    for (const id of reopenedIds) if (!waiting.some((question) => question.id === id)) reopenedIds.delete(id);
     notice.textContent = waiting.length === 0 ? "" : `L'organisateur a rouvert ta réponse : réponds de nouveau à ${waiting.map((question) => `« ${question.text} »`).join(", ")}.`;
     previous = view;
     rememberPlayed({ code: view.code, title: view.title });

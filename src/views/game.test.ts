@@ -110,6 +110,33 @@ describe("vue d'ensemble", () => {
     expect(Array.from(body().querySelectorAll("ol li .badge")).map((badge) => badge.className)).toEqual(["badge badge-won", "badge badge-missed", "badge"]);
   });
 
+  it("dit le rang en grand : tampon plein pour le premier seulement, jusqu'au 11e, et les égalités à plusieurs", () => {
+    const board = (n: number) => Array.from({ length: n }, (_, i) => ({ name: i === n - 1 ? "Léa" : `J${i}`, points: n - i }));
+    connection.emitView(playerView({ leaderboard: board(11) }));
+    expect(body().querySelector(".stamp")!.textContent).toBe("Tu es 11e sur 11");
+    expect(body().querySelector(".stamp")!.className).toBe("stamp stamp-big");
+    connection.emitView(playerView({ leaderboard: [{ name: "Léa", points: 3 }, { name: "Ana", points: 1 }] }));
+    expect(body().querySelector(".stamp")!.className).toBe("stamp stamp-big stamp-won");
+    connection.emitView(playerView({ leaderboard: [{ name: "Léa", points: 1 }, { name: "Ana", points: 1 }, { name: "Tom", points: 1 }] }));
+    expect(body().querySelector(".stamp + .hint")!.textContent).toBe("À égalité avec Ana, Tom.");
+  });
+
+  it("compte les questions répondues, au singulier jusqu'à une", () => {
+    const hint = () => body().querySelector(".page-body > .hint, .hint")!.textContent;
+    const qs = (choices: Array<number | null>) => choices.map((choice, i) => playerQuestion({ id: `q${i}abcdef`, choice }));
+    connection.emitView(playerView({ questions: qs([null, null, null]) }));
+    expect(hint()).toBe("Code de la partie : ABC123 · 0 question répondue sur 3");
+    connection.emitView(playerView({ questions: qs([0, null, null]) }));
+    expect(hint()).toBe("Code de la partie : ABC123 · 1 question répondue sur 3");
+    connection.emitView(playerView({ questions: qs([0, 1, null]) }));
+    expect(hint()).toBe("Code de la partie : ABC123 · 2 questions répondues sur 3");
+  });
+
+  it("ne dit pas « C'est fini » d'une partie sans question", () => {
+    connection.emitView(playerView({ questions: [] }));
+    expect(body().textContent).not.toContain("C'est fini");
+  });
+
   it("donne à ma ligne du classement la forme d'un billet", () => {
     connection.emitView(playerView({ leaderboard: [{ name: "Zoé", points: 2 }, { name: "Léa", points: 1 }] }));
     expect(Array.from(body().querySelectorAll("ul.ranking > li")).map((li) => li.className)).toEqual(["", "is-me"]);
