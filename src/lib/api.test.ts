@@ -16,6 +16,13 @@ describe("createGame", () => {
     expect(init).toEqual({ method: "POST", headers: { "content-type": "application/json" }, body: '{"title":"Rallye"}' });
   });
 
+  it("joint les questions et la navigation d'une partie copiée", async () => {
+    reply(201, { code: "ABC123", adminToken: "tok" });
+    const questions = [{ id: "q1abcd", text: "Quoi ?", kind: "quiz" as const, answers: ["A", "B"], correct: 1, shuffle: false, place: "" }];
+    await createGame("Copie", { questions, navigation: false });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ title: "Copie", questions, navigation: false });
+  });
+
   it("distingue limite de débit, refus et réseau", async () => {
     reply(429);
     expect(await createGame("x")).toEqual({ ok: false, error: "rate_limited" });

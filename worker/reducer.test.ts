@@ -54,6 +54,37 @@ describe("createGame", () => {
     expect(createGame("abc123", "x".repeat(LIMITS.title + 1))).toBeNull();
     expect(createGame("abc123", "x".repeat(LIMITS.title))).not.toBeNull();
   });
+
+  describe("copie d'une partie", () => {
+    it("reprend les questions, sans joueur, réponse ni état d'avancement", () => {
+      const state = createGame("abc123", "Copie", { questions: [quiz("q1abcd", { place: " Sous l'escalier ", shuffle: true }), quiz("q2abcd", { kind: "poll", correct: null })] })!;
+      expect(state.questions.map(({ id, kind, correct, shuffle, place, closed, revealed }) => [id, kind, correct, shuffle, place, closed, revealed])).toEqual([
+        ["q1abcd", "quiz", 1, true, "Sous l'escalier", false, false],
+        ["q2abcd", "poll", null, false, "", false, false],
+      ]);
+      expect([state.started, state.players, state.answers, state.leaderboardOpen]).toEqual([false, [], [], false]);
+    });
+
+    it("reprend le réglage de navigation, et le laisse permis par défaut", () => {
+      expect(createGame("abc123", "T", { navigation: false })!.navigation).toBe(false);
+      expect(createGame("abc123", "T", { navigation: true })!.navigation).toBe(true);
+      expect(createGame("abc123", "T", { questions: [] })!.navigation).toBe(true);
+    });
+
+    it("refuse toute la partie si une question est refusée", () => {
+      expect(createGame("abc123", "T", { questions: [quiz("q1abcd"), quiz("q2abcd", { text: "" })] })).toBeNull();
+      expect(createGame("abc123", "T", { questions: [quiz("q1abcd"), quiz("q1abcd")] })).toBeNull();
+      expect(createGame("abc123", "T", { questions: [quiz("q1abcd"), null] })).toBeNull();
+      // Pas une liste : refusé sans planter, qu'il soit itérable ou non.
+      for (const questions of ["non", {}, 3]) expect(createGame("abc123", "T", { questions })).toBeNull();
+    });
+
+    it("refuse plus de questions que la limite, et accepte la limite", () => {
+      const many = (count: number) => Array.from({ length: count }, (_, index) => quiz(`q${String(index).padStart(5, "0")}`));
+      expect(createGame("abc123", "T", { questions: many(LIMITS.questions) })!.questions).toHaveLength(LIMITS.questions);
+      expect(createGame("abc123", "T", { questions: many(LIMITS.questions + 1) })).toBeNull();
+    });
+  });
 });
 
 describe("isAdminMessage", () => {

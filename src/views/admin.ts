@@ -1,11 +1,13 @@
+import { LIMITS } from "../../shared/types";
 import type { AdminQuestion, AdminView, PlayerView } from "../../shared/types";
 import { CONFIRM_DELAY_MS, confirmButton } from "../components/confirmButton";
 import { qrBlock } from "../components/qrBlock";
 import { questionEditor } from "../components/questionEditor";
 import { resultList } from "../components/results";
+import { createGame } from "../lib/api";
 import { announce, h, replaceChildren } from "../lib/dom";
 import type { Child } from "../lib/dom";
-import { errorText } from "../lib/errors";
+import { createErrorText, errorText } from "../lib/errors";
 import { rememberOwned } from "../lib/games";
 import { markOwnerKeySaved, ownerKeySaved } from "../lib/memo";
 import { ordinal, ranked } from "../lib/rank";
@@ -157,6 +159,36 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
     );
   }
 
+  // Une nouvelle partie qui reprend les questions, les réponses et la navigation de celle-ci : ni joueurs, ni résultats.
+  // Chaque question reçoit un nouvel identifiant, donc de nouveaux QR codes : les cartes imprimées de l'ancienne partie ne s'y mêlent pas.
+  function duplicatePanel(view: AdminView): HTMLElement {
+    const failure = h("p", { class: "error", role: "alert" });
+    const button = h("button", { type: "button", class: "btn" }, "Dupliquer cette partie");
+    button.addEventListener("click", async () => {
+      failure.textContent = "";
+      button.disabled = true;
+      const suffix = " (copie)";
+      const title = view.title.slice(0, LIMITS.title - suffix.length).trimEnd() + suffix;
+      const questions = view.questions.map(({ text, kind, answers, correct, shuffle, place }) => ({ id: questionId(), text, kind, answers: [...answers], correct, shuffle, place }));
+      const result = await createGame(title, { questions, navigation: view.navigation });
+      button.disabled = false;
+      if (!result.ok) {
+        failure.textContent = createErrorText(result.error);
+        return;
+      }
+      rememberOwned({ code: result.game.code, token: result.game.adminToken, title });
+      deps.navigate(routeHash({ name: "admin", code: result.game.code, token: result.game.adminToken }));
+    });
+    return h(
+      "section",
+      { class: "panel" },
+      h("h2", {}, "Dupliquer"),
+      h("p", { class: "hint" }, "Crée une nouvelle partie avec les mêmes questions et réponses, sans joueurs ni résultats. Celle-ci reste telle quelle."),
+      button,
+      failure,
+    );
+  }
+
   function renderDraft(view: AdminView, owner: HTMLElement): Child[] {
     const title = h("input", { id: "title", type: "text", maxlength: "80", value: view.title, required: true });
     const titleForm = h("form", { class: "inline-form" }, h("label", { for: "title" }, "Titre de la partie"), title, h("button", { type: "submit", class: "btn" }, "Renommer"));
@@ -239,6 +271,7 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
         h("p", { class: "actions" }, h("a", { class: "btn", href: routeHash({ name: "print", code, token }) }, "Imprimer les QR codes")),
         h("details", { class: "link-block" }, h("summary", {}, "Renommer la partie"), titleForm),
       ),
+      duplicatePanel(view),
       // À portée de pouce, même formulaire ouvert : « Démarrer » ne se défait pas, il est seul dans sa barre.
       hasQuestions && h("div", { class: "next-bar draft-bar" }, h("p", { class: "next-info" }, "Démarrer fige la liste : plus de nouvelle question ensuite."), confirmButton("Démarrer la partie", "Confirmer : démarrer", start, "btn primary"), startError),
     ];
@@ -357,6 +390,7 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
     return [
       h("section", { class: "panel" }, h("h2", {}, "Partager"), linkBlock("Inviter des joueurs (lien et QR code)", routeUrl({ name: "game", code })), h("p", { class: "actions" }, h("a", { class: "btn", href: routeHash({ name: "print", code, token }) }, "Imprimer les QR codes"))),
       h("section", { class: "panel" }, h("h2", {}, "Déroulement"), navigationOption(view)),
+      duplicatePanel(view),
       h("section", { class: "panel" }, h("h2", {}, "Accès organisateur"), owner),
     ];
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ErrorCode } from "../../shared/types";
-import { errorText } from "./errors";
+import { createErrorText, errorText } from "./errors";
 
 const CODES: Record<ErrorCode, string> = {
   forbidden: "Cette action est réservée à l'organisateur.",
@@ -21,5 +21,15 @@ const CODES: Record<ErrorCode, string> = {
 describe("errorText", () => {
   it.each(Object.entries(CODES))("dit en français ce que signifie %s", (code, text) => {
     expect(errorText(code as ErrorCode)).toBe(text);
+  });
+});
+
+describe("createErrorText", () => {
+  it("dit pourquoi une partie n'a pas pu être créée", () => {
+    expect([createErrorText("invalid"), createErrorText("rate_limited"), createErrorText("network")]).toEqual([
+      "Le titre n'a pas été accepté. Essaie un titre plus court.",
+      "Trop de parties créées à la suite. Réessaie dans une minute.",
+      "Impossible de joindre le serveur. Vérifie ta connexion.",
+    ]);
   });
 });

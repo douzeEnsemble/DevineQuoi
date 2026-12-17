@@ -1,15 +1,10 @@
 import { LIMITS } from "../../shared/types";
 import { createGame } from "../lib/api";
 import { h, replaceChildren } from "../lib/dom";
+import { createErrorText } from "../lib/errors";
 import { ownedGames, playedGames, rememberOwned } from "../lib/games";
 import { routeHash } from "../lib/route";
 import type { Deps } from "./deps";
-
-const CREATE_ERRORS = {
-  invalid: "Le titre n'a pas été accepté. Essaie un titre plus court.",
-  rate_limited: "Trop de parties créées à la suite. Réessaie dans une minute.",
-  network: "Impossible de joindre le serveur. Vérifie ta connexion.",
-};
 
 export function mountHome(root: HTMLElement, { navigate }: Pick<Deps, "navigate">): () => void {
   document.title = "DevineQuoi";
@@ -25,7 +20,7 @@ export function mountHome(root: HTMLElement, { navigate }: Pick<Deps, "navigate"
     const result = await createGame(title.value);
     create.disabled = false;
     if (!result.ok) {
-      error.textContent = CREATE_ERRORS[result.error];
+      error.textContent = createErrorText(result.error);
       return;
     }
     rememberOwned({ code: result.game.code, token: result.game.adminToken, title: title.value.replace(/\s+/g, " ").trim() });

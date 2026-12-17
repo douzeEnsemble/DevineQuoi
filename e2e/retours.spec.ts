@@ -137,3 +137,31 @@ test("après le démarrage, une coquille se corrige tant que personne n'a répon
   await admin.locator("ol.cards > li").nth(1).locator("details.more > summary").click();
   await expect(admin.locator("ol.cards > li").nth(1).getByRole("button", { name: "Corriger" })).toBeVisible();
 });
+
+test("on duplique une partie démarrée : mêmes questions, nouveaux QR codes, brouillon sans joueurs", async ({ page, browser }) => {
+  const { admin, adminUrl } = await createGame(page, "Soirée");
+  await addQuestion(admin, "Quel animal ?", ["Un chat", "Un chien", "Un lapin"], { correct: 1 });
+  await addQuestion(admin, "Thé ou café ?", ["Thé", "Café"], { poll: true });
+  await startGame(admin);
+  const before = await questionUrl(admin, 0);
+  await joinAs(await newPlayer(browser), before, "Léa");
+
+  await openTab(admin, "Réglages");
+  await admin.getByRole("button", { name: "Dupliquer cette partie" }).click();
+  await expect(admin.getByRole("heading", { level: 1, name: "Soirée (copie)" })).toBeVisible();
+  expect(admin.url()).not.toBe(adminUrl);
+  // Un brouillon : les questions y sont, avec leur bonne réponse, et personne n'a joué.
+  const cards = admin.locator("ol.cards > li");
+  await expect(cards).toHaveCount(2);
+  await expect(cards.nth(0).getByText("Bonne réponse : Un chien · 3 réponses")).toBeVisible();
+  await expect(cards.nth(1).getByText("2 réponses", { exact: true })).toBeVisible();
+  await expect(admin.getByRole("button", { name: "Démarrer la partie" })).toBeVisible();
+  // Les QR codes de la copie ne sont pas ceux de l'originale : même code de partie interdit, identifiant de question neuf.
+  await startGame(admin);
+  const after = await questionUrl(admin, 0);
+  expect(after).not.toBe(before);
+  expect(after.split("/").at(-1)).not.toBe(before.split("/").at(-1));
+  await admin.goto(adminUrl);
+  await openTab(admin, "Joueurs");
+  await expect(admin.getByRole("heading", { name: "Joueurs (1)" })).toBeVisible();
+});
