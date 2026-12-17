@@ -72,6 +72,12 @@ function situation(question: AdminQuestion): string | null {
   return question.revealed ? "Sondage dévoilé." : null;
 }
 
+// Une ligne pour relire une question en préparation : la bonne réponse, ou seulement le nombre de réponses d'un sondage.
+function draftSummary(question: AdminQuestion): string {
+  const count = `${question.answers.length} réponses`;
+  return question.correct === null ? count : `Bonne réponse : ${question.answers[question.correct]} · ${count}`;
+}
+
 // Trois états, dits en une phrase : fermer n'est pas dévoiler.
 function statusOf(question: AdminQuestion): string {
   if (question.revealed) return "Dévoilée";
@@ -162,7 +168,7 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
     editor.setStarted(false);
     const hasQuestions = view.questions.length > 0;
     const list = h(
-      "div",
+      "section",
       {},
       h("h2", {}, `Questions (${view.questions.length})`),
       h(
@@ -189,9 +195,11 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
           return h(
             "li",
             { class: "card", "data-question": question.id },
-            h("p", {}, h("strong", {}, fr(`Question ${index + 1} · ${question.text}`)), " ", h("span", { class: "badge" }, KIND[question.kind]), question.shuffle && h("span", { class: "badge" }, "Réponses mélangées")),
+            h("h3", {}, fr(`Question ${index + 1} · ${question.text}`)),
+            h("p", {}, h("span", { class: "badge" }, KIND[question.kind]), question.shuffle && " ", question.shuffle && h("span", { class: "badge" }, "Réponses mélangées")),
             question.place && h("p", { class: "hint" }, `Objet : ${question.place}`),
-            h("ul", {}, ...question.answers.map((answer, index) => h("li", {}, answer, index === question.correct && " ✓ (bonne réponse)"))),
+            // Une ligne suffit pour relire la question ; toutes les réponses sont sous « Modifier ».
+            h("p", { class: "hint" }, draftSummary(question)),
             h(
               "div",
               { class: "actions" },
@@ -203,21 +211,6 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
           );
         }),
       ),
-      // Juste sous la liste, avant l'éditeur : « Démarrer » reste à portée même formulaire ouvert.
-      hasQuestions &&
-        h(
-          "div",
-          {},
-          h(
-            "div",
-            { class: "actions" },
-            // Dans l'ordre de la soirée : on imprime, puis on démarre (le geste qui ne se défait pas).
-            h("a", { class: "btn", href: routeHash({ name: "print", code, token }) }, "Imprimer les QR codes"),
-            confirmButton("Démarrer la partie", "Confirmer : démarrer", start, "btn primary"),
-          ),
-          h("p", { class: "hint" }, "Démarrer fige la liste : plus de nouvelle question ensuite."),
-          startError,
-        ),
     );
     return [
       h("h1", {}, view.title),
@@ -234,10 +227,20 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
         }),
       ),
       h("p", { class: "hint" }, "Ajoute toutes tes questions avant de démarrer : après, on n'en ajoute plus, et une question ne se corrige que tant que personne n'a répondu."),
-      h("div", { class: hasQuestions ? "admin-cols" : "" }, hasQuestions && list, h("div", {}, editor.element)),
+      hasQuestions && list,
+      h("section", { class: "panel" }, editor.element),
       !hasQuestions && h("p", { class: "hint" }, "Ajoute au moins une question pour pouvoir démarrer."),
-      navigationOption(view),
-      h("details", { class: "link-block" }, h("summary", {}, "Renommer la partie"), titleForm),
+      h(
+        "section",
+        { class: "panel" },
+        h("h2", {}, "Réglages"),
+        navigationOption(view),
+        // Dans l'ordre de la soirée : on imprime, puis on démarre.
+        h("p", { class: "actions" }, h("a", { class: "btn", href: routeHash({ name: "print", code, token }) }, "Imprimer les QR codes")),
+        h("details", { class: "link-block" }, h("summary", {}, "Renommer la partie"), titleForm),
+      ),
+      // À portée de pouce, même formulaire ouvert : « Démarrer » ne se défait pas, il est seul dans sa barre.
+      hasQuestions && h("div", { class: "next-bar draft-bar" }, h("p", { class: "next-info" }, "Démarrer fige la liste : plus de nouvelle question ensuite."), confirmButton("Démarrer la partie", "Confirmer : démarrer", start, "btn primary"), startError),
     ];
   }
 

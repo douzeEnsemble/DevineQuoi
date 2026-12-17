@@ -85,7 +85,8 @@ test("on copie une question, réponses comprises", async ({ page }) => {
   const cards = admin.locator("ol.cards > li");
   await expect(cards).toHaveCount(2);
   await expect(cards.nth(1).getByText("Quel objet ?")).toBeVisible();
-  await expect(cards.nth(1).locator("ul li")).toHaveText(["Un chat", "Un chien ✓ (bonne réponse)", "Un lapin"]);
+  // La copie garde les trois réponses et la bonne : la carte le résume en une ligne.
+  await expect(cards.nth(1).getByText("Bonne réponse : Un chien · 3 réponses")).toBeVisible();
 });
 
 test("les réponses mélangées : ordre propre au joueur, retenu, et bonne réponse comptée", async ({ page, browser }) => {
