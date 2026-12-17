@@ -4,7 +4,7 @@ import { prefsGroup } from "./components/prefs";
 import { showUpdateBanner, watchOffline } from "./components/pwaBanner";
 import { applyAccessibilityPreference, getAccessibilityPreference } from "./lib/accessibilityPreference";
 import { GameConnection } from "./lib/connection";
-import { announce } from "./lib/dom";
+import { announce, h } from "./lib/dom";
 import { parseRoute } from "./lib/route";
 import { applyTheme, getThemePreference } from "./lib/theme";
 import { initUpdatePrompt } from "./lib/updatePrompt";
@@ -50,6 +50,13 @@ function render(): void {
     case "print":
       cleanup = mountPrint(main, route.code, route.token, deps);
       break;
+    case "broken": {
+      // Un QR tronqué ou un lien abîmé : on le dit, au-dessus de l'accueil où l'on peut saisir le code.
+      const stop = mountHome(main, deps);
+      main.prepend(h("p", { class: "error", role: "alert" }, "Ce lien est incomplet ou abîmé. Rescanne le QR code, ou saisis le code de la partie."));
+      cleanup = stop;
+      break;
+    }
     default:
       cleanup = mountHome(main, deps);
   }

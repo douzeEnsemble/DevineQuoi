@@ -295,3 +295,15 @@ Message de statut fixe en bas au centre (visible seulement s'il a du texte), ban
 - Lieu de l'objet : le champ dit qu'il est imprimé sur la carte du QR code, jamais montré dans les questions. Accueil : l'amorce explique le parcours (scanner, répondre, découvrir au dévoilement). « Démarrer » dit qu'il fige la liste.
 - Répartition : le gras va à la bonne réponse, pas à la mienne.
 - Écartés : pourcentage dès 2 réponses (décision de la 9e passe), bandeau de dévoilement sous la page, saisie en lot et type de question en boutons (nouvelles fonctions), tailles de police hors rampe (cosmétique), toast sur le classement.
+
+## Ajouts de la 12e passe
+- Étapes : une seule étape en cours à la fois (sans question : « Questions » ; avec : « Imprimer ») ; l'étape faite est pleine ocre brûlé. Deux par ligne sous 400 px.
+- Cartes de l'admin démarrée : la bonne réponse se lit sans rien ouvrir. Un seul repli, « Plus d'actions », qui n'existe que s'il contient un geste. L'état (ouvert, fermé, dévoilé) a sa propre pastille : contour, pointillés, pleine.
+- La section irréversible s'appelle « Terminer la partie » (plus « Fin de soirée », qui s'affichait avant le début).
+- Défilement : `scroll-padding-bottom` laisse la place de la barre du bas au focus clavier.
+- Éditeur : après un ajout, le formulaire revient sur « Quiz ».
+- Un lien de l'application tronqué ou abîmé (`#/q/ZZZZZZ/abc`) le dit au-dessus de l'accueil, au lieu d'arriver sur l'accueil sans un mot.
+- Accueil du joueur : une ligne de déroulé sous le champ du pseudo. Planche d'impression : « Titre de la partie · CODE » sur chaque carte.
+- Dévoilement côté joueur : le bandeau garde sa place sous la page (il ne pousse rien), plus présent et il arrive en tampon, sans animation si le mouvement est réduit.
+- Un champ en erreur le reste au focus ; la bordure des lignes de résultat est réservée partout, le texte ne bouge plus.
+- Écartés : un écran de dévoilement dédié ou pris au focus (il volerait la saisie en cours), pourcentage dès 2 réponses, bandeau « Voir la liste » (c'est l'alerte), gestes par joueur repliés, « Partager mon score », nom effectif des doublons (« Léa 2 »), page « Partie introuvable » avec champ code.

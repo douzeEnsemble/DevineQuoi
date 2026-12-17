@@ -682,3 +682,25 @@ main > a, .page-body > a { display: inline-flex; align-items: center; min-height
 .result.is-correct .result-count { font-weight: 800; }
 .next-info { max-width: 28rem; }
 .page-body:has(.next-bar) { padding-bottom: 7rem; }
+
+/* 12e passe. */
+/* Le défilement au clavier laisse la place de la barre du bas : le focus n'y passe pas dessous. */
+html { scroll-padding-bottom: 9rem; }
+/* Étapes : deux par ligne sous 400 px, jamais une orpheline. */
+@media (max-width: 26rem) { .steps { display: grid; grid-template-columns: 1fr 1fr; } }
+.steps .is-done b { background: var(--accent-ink); color: var(--surface); }
+/* États d'une question : ouvert, fermé, dévoilé se distinguent du type. */
+.badge.state-open { border-color: var(--accent-ink); }
+.badge.state-closed { border-style: dashed; }
+.badge.state-revealed { background: var(--accent-ink); border-color: var(--accent-ink); color: var(--surface); }
+/* Un champ en erreur le reste quand il a le focus. */
+[aria-invalid="true"]:focus-visible { outline-color: var(--error); }
+/* La bordure est réservée partout : le texte ne bouge pas d'une ligne à l'autre. */
+.result { border-width: 2px; }
+/* Le dévoilement est le moment fort : le bandeau arrive en tampon, avec plus de présence. */
+.banner-slot .banner { padding: 0.9rem 1rem; text-align: center; border: 2px solid var(--accent-ink); }
+.banner-slot .banner .stamp { font-size: 1.15rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .banner-slot .banner { animation: stamp-in 0.35s ease-out; }
+  @keyframes stamp-in { from { transform: scale(1.12) rotate(-1.5deg); opacity: 0; } to { transform: none; opacity: 1; } }
+}

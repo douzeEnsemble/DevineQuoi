@@ -27,7 +27,7 @@ export function mountPrint(root: HTMLElement, code: string, token: string, deps:
         "figure",
         { class: "qr-card" },
         qr,
-        h("figcaption", {}, h("strong", { class: "qr-number" }, title), h("span", { class: "qr-invite" }, invite), h("span", { class: "qr-text" }, text), place && h("span", { class: "qr-place" }, `Objet : ${place}`), h("span", { class: "qr-code" }, `Partie ${code}`)),
+        h("figcaption", {}, h("strong", { class: "qr-number" }, title), h("span", { class: "qr-invite" }, invite), h("span", { class: "qr-text" }, text), place && h("span", { class: "qr-place" }, `Objet : ${place}`), h("span", { class: "qr-code" }, `${view.title} · ${code}`)),
       );
     const sheet = h(
       "div",

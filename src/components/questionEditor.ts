@@ -189,18 +189,15 @@ export function questionEditor(onSubmit: (input: QuestionInput, editing: boolean
         { id: editingId ?? questionId(), text: text.value, kind, answers: cleaned, correct: kind === "quiz" ? correct : null, shuffle, place },
         editingId !== null,
       );
-      // Après un ajout, le formulaire reste ouvert et garde le type : on enchaîne
-      // les objets sans le rouvrir. Après une modification, il se replie.
+      // Après un ajout, le formulaire reste ouvert, remis sur « Quiz » (le cas courant, avec sa
+      // bonne réponse visible) : on enchaîne les objets sans le rouvrir. Après une modification, il se replie.
       const adding = editingId === null;
-      const keptKind = kind;
       const savedId = editingId;
       reset();
       if (!adding) onClose(savedId, true);
       if (adding) {
         added.textContent = "Question ajoutée. Tu peux en saisir une autre.";
         opened = true;
-        kind = keptKind;
-        kindSelect.value = keptKind;
         baseline = snapshot();
         renderRows();
         text.focus();

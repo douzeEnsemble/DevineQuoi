@@ -66,6 +66,12 @@ function gameCode(code: string, more = ""): HTMLElement {
 
 const KIND = { quiz: "Quiz", poll: "Sondage" };
 
+// Ce qu'on veut lire d'un coup d'œil sur une carte : la bonne réponse, ou la fin d'un sondage.
+function situation(question: AdminQuestion): string | null {
+  if (question.correct !== null) return `Bonne réponse : ${question.answers[question.correct]}`;
+  return question.revealed ? "Sondage dévoilé." : null;
+}
+
 // Trois états, dits en une phrase : fermer n'est pas dévoiler.
 function statusOf(question: AdminQuestion): string {
   if (question.revealed) return "Dévoilée";
@@ -180,7 +186,7 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
               edit,
               h("span", { class: "move", role: "group", "aria-label": `Ordre de la question ${index + 1}` }, move("Monter", "up", index === 0), move("Descendre", "down", index === view.questions.length - 1)),
               // Copier et Supprimer servent moins : repliés, pour que la carte garde deux gestes visibles.
-              h("details", { class: "more" }, h("summary", {}, "Copier, supprimer"), h("div", { class: "actions" }, copy, confirmButton("Supprimer", "Confirmer : supprimer", () => send({ type: "removeQuestion", id: question.id })))),
+              h("details", { class: "more" }, h("summary", {}, "Plus d'actions"), h("div", { class: "actions" }, copy, confirmButton("Supprimer", "Confirmer : supprimer", () => send({ type: "removeQuestion", id: question.id })))),
             ),
           );
         }),
@@ -211,7 +217,7 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
         { class: "steps" },
         ...["Questions", "Imprimer", "Démarrer", "Dévoiler"].map((step, index) => {
           // Fait, en cours ou à venir : sans questions, la première est en cours ; avec, l'impression puis le démarrage.
-          const current = hasQuestions ? index === 1 || index === 2 : index === 0;
+          const current = hasQuestions ? index === 1 : index === 0;
           return h("span", { class: current ? "is-current" : index === 0 && hasQuestions ? "is-done" : "" }, h("b", {}, String(index + 1)), ` ${step}`);
         }),
       ),
@@ -232,8 +238,8 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
         // Corriger une coquille : possible tant que personne n'a répondu et que rien n'est dévoilé.
         const fix = h("button", { type: "button", class: "btn" }, "Corriger");
         fix.addEventListener("click", () => editor.edit(question));
-        // Le repli dit ce qu'il contient, et n'existe que s'il contient quelque chose.
-        const gestures = [question.answered === 0 && "corriger", !question.closed && "fermer", index !== nextIndex && "dévoiler"].filter((name): name is string => name !== false);
+        // Le repli n'existe que s'il contient quelque chose.
+        const gestures = [question.answered === 0, !question.closed, index !== nextIndex].filter(Boolean);
         return h(
           "li",
           { class: index === nextIndex ? "card is-next" : "card", "data-question": question.id },
@@ -243,7 +249,7 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
             {},
             h("span", { class: "badge" }, KIND[question.kind]),
             " ",
-            h("span", { class: "badge" }, statusOf(question)),
+            h("span", { class: `badge state-${question.revealed ? "revealed" : question.closed ? "closed" : "open"}` }, statusOf(question)),
             index === nextIndex && " ",
             index === nextIndex && h("span", { class: "badge" }, "Prochaine à dévoiler"),
             view.players.length > 0 && ` ${question.answered}/${view.players.length} réponses`,
@@ -255,7 +261,7 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
             h(
               "details",
               { class: "more" },
-              h("summary", {}, gestures.map((name, i) => (i === 0 ? name[0].toUpperCase() + name.slice(1) : name)).join(", ")),
+              h("summary", {}, "Plus d'actions"),
               h(
                 "div",
                 { class: "actions" },
@@ -266,7 +272,8 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
               ),
             ),
           // Une question dévoilée tient en une ligne : la bonne réponse. La répartition et le QR code se déplient à la demande.
-          question.revealed && h("p", { class: "hint" }, question.correct === null ? "Sondage dévoilé." : `Bonne réponse : ${question.answers[question.correct]}`),
+          // La ligne de situation est toujours là : la bonne réponse se lit sans rien ouvrir.
+          situation(question) && h("p", { class: "hint" }, situation(question)),
           h(
             "details",
             { class: "link-block" },
@@ -322,7 +329,7 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
         ? h("p", { class: "hint" }, "Aucun joueur pour l'instant.")
         : h("ul", { class: "plain-list ranking" }, ...ranked(view.leaderboard).map((row) => h("li", {}, `${ordinal(row)} · ${row.entry.name} : ${row.entry.points}`))),
       // Les gestes irréversibles, à part de ce qui sert pendant la soirée ; ils disparaissent une fois faits.
-      h("h2", {}, "Fin de soirée"),
+      h("h2", {}, "Terminer la partie"),
       allRevealed && view.leaderboardOpen
         ? h("p", { class: "hint" }, "Tout est dévoilé et le classement est ouvert aux joueurs.")
         : h(
