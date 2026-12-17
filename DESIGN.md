@@ -1,0 +1,288 @@
+---
+name: DevineQuoi
+description: Un quiz d'objets réels, un intercalaire ocre dans le classeur douzeEnsemble.
+colors:
+  ocre: "#c58a00"
+  ocre-brule: "#8a5d00"
+  ocre-brule-nuit: "#d9a441"
+  encre: "#05131d"
+  encre-nuit: "#e8eaed"
+  encre-douce: "#3d4650"
+  encre-douce-nuit: "#b4bac2"
+  encre-pale: "#6b7480"
+  papier: "#ffffff"
+  papier-nuit: "#0f1419"
+  surface-nuit: "#182029"
+  bordure: "#d5d8dc"
+  bordure-nuit: "#3a424c"
+  filet: "#eef0f2"
+  filet-nuit: "#2a323b"
+  erreur: "#b3261e"
+  erreur-nuit: "#f2928b"
+  focus: "#1d5fbf"
+  focus-nuit: "#8fb4f2"
+  tuile: "#14110f"
+  tuile-encre: "#fffdf9"
+  orange-marque: "#fe8a18"
+typography:
+  display:
+    fontFamily: "Bricolage Grotesque, sans-serif"
+    fontSize: "2.4rem"
+    fontWeight: 800
+    lineHeight: 1.2
+  headline:
+    fontFamily: "Bricolage Grotesque, sans-serif"
+    fontSize: "1.35rem"
+    fontWeight: 700
+    lineHeight: 1.2
+  title:
+    fontFamily: "Bricolage Grotesque, sans-serif"
+    fontSize: "1.1rem"
+    fontWeight: 700
+    lineHeight: 1.2
+  body:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 400
+    lineHeight: 1.6
+  lead:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "1.1rem"
+    fontWeight: 400
+    lineHeight: 1.6
+  label:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "0.8rem"
+    fontWeight: 700
+    lineHeight: 1.6
+    letterSpacing: "0.05em"
+rounded:
+  sm: "0.5rem"
+  md: "0.75rem"
+  pill: "2rem"
+spacing:
+  xs: "0.25rem"
+  sm: "0.5rem"
+  md: "0.75rem"
+  lg: "1rem"
+  xl: "1.25rem"
+components:
+  button:
+    backgroundColor: "{colors.papier}"
+    textColor: "{colors.encre}"
+    typography: "{typography.body}"
+    rounded: "{rounded.pill}"
+    padding: "0.45em 1.1em"
+    height: "2.75rem"
+  button-primary:
+    backgroundColor: "{colors.ocre-brule}"
+    textColor: "{colors.papier}"
+    rounded: "{rounded.pill}"
+    padding: "0.6em 1.1em"
+    height: "2.75rem"
+  card:
+    backgroundColor: "{colors.papier}"
+    textColor: "{colors.encre}"
+    rounded: "{rounded.md}"
+    padding: "1.25rem"
+  choice:
+    backgroundColor: "{colors.papier}"
+    textColor: "{colors.encre}"
+    rounded: "{rounded.md}"
+    padding: "0.6rem 0.9rem"
+    height: "3.25rem"
+  input:
+    backgroundColor: "{colors.papier}"
+    textColor: "{colors.encre}"
+    rounded: "{rounded.sm}"
+    padding: "0.55rem 0.7rem"
+    height: "2.75rem"
+  badge:
+    backgroundColor: "{colors.filet}"
+    textColor: "{colors.encre}"
+    rounded: "{rounded.pill}"
+    padding: "0.15em 0.6em"
+  monogram-tile:
+    backgroundColor: "{colors.tuile}"
+    textColor: "{colors.tuile-encre}"
+    rounded: "{rounded.sm}"
+    size: "2.5rem"
+---
+
+# Design System: DevineQuoi
+
+## Overview
+
+**Creative North Star: "Le classeur à onglets, version ticket de rallye"**
+
+DevineQuoi est l'intercalaire ocre du classeur douzeEnsemble : la page reste neutre, claire ou sombre, et la couleur ne vit que dans l'onglet (titre souligné d'ocre, filet en tête de carte, barre de résultat). Par-dessus ce cadre de famille, une signature propre au jeu : le ticket de rallye. Les cartes de QR sont des billets en pointillés qu'on imprime et qu'on pose près des objets ; les résultats se lisent comme un décompte de suspense, sans effet.
+
+L'interface se tient dans la main, devant un objet, souvent à la lumière d'une soirée. Grandes cibles tactiles (3,25 rem pour une réponse), texte lisible d'un coup d'œil, un seul geste par écran. Les surfaces sont plates au repos : bordures et filets font toute la structure.
+
+DevineQuoi ne ressemble pas à un gabarit SaaS, ni à une appli de quiz télévisuel criarde, ni à un outil d'administration. (Rejets hérités de la famille ; pas d'autres rejets confirmés pour cette app.)
+
+**Key Characteristics:**
+- Un seul accent, l'ocre, jamais en grande surface.
+- Titres en Bricolage Grotesque très gras, texte en police système.
+- Plat : aucune ombre, bordures de 2px, filet de 4px en tête de carte.
+- Boutons pilule ; l'action principale est pleine.
+- Thème Auto / Clair / Sombre et mode « affichage adapté » (texte à 118 %, contraste renforcé, sans animation), nommés en toutes lettres en pied de page.
+
+## Colors
+
+Un classeur neutre où l'ocre marque l'onglet ; l'orange de marque reste au monogramme.
+
+### Primary
+- **Ocre** (#c58a00) : filet de carte, soulignement du titre, barre de répartition. Décoratif seulement, jamais pour du texte.
+- **Ocre brûlé** (#8a5d00 en clair, #d9a441 en sombre) : tout ce qui doit se lire ou se toucher : bouton principal, liens, bordures actives, cases cochées. Passe à #6b4800 (clair) ou #e6c27a (sombre) en affichage adapté.
+
+### Neutral
+- **Encre** (#05131d / #e8eaed) : texte. **Encre douce** (#3d4650 / #b4bac2) : texte secondaire. **Encre pâle** (#6b7480) : indications, remplacée par l'encre douce en affichage adapté.
+- **Papier** (#ffffff / #0f1419) et **surface** (#ffffff / #182029) : fond et cartes.
+- **Bordure** (#d5d8dc / #3a424c) et **filet** (#eef0f2 / #2a323b) : séparations et fonds de pastille.
+- **Erreur** (#b3261e / #f2928b), **focus** (#1d5fbf / #8fb4f2).
+- **Tuile** (#14110f, encre #fffdf9) : tuile du monogramme, identique dans les deux thèmes ; le « E » est en orange de marque (#fe8a18).
+
+### Named Rules
+**The Onglet Rule.** L'ocre est la seule couleur de la page ; on l'emploie en filets, soulignements et barres, et le texte qui doit se lire passe en ocre brûlé.
+
+**The Two Inks Rule.** Tout choix de couleur a deux valeurs, jour et nuit ; aucune couleur n'est écrite en dur hors tuile du monogramme et fond blanc des QR.
+
+## Typography
+
+**Display / Headline Font:** Bricolage Grotesque (auto-hébergée, graisses 200 à 800, repli sans-serif). **Body Font:** police système.
+
+Des titres qui ont du caractère, un texte qui s'efface.
+
+### Hierarchy
+- **Display** (800, 1,6 à 2,4 rem fluide, 1.2) : titre de page (h1), souligné d'ocre (épaisseur 0,35 rem, décalage 0,5 rem). Un titre long, comme une question, prend à la place un filet de 0,35 rem sous tout le bloc, pour ne pas couper le soulignement ligne à ligne.
+- **Headline** (700, 1,35 rem) : titres de section (h2).
+- **Title** (700, 1,1 rem) : sous-titres (h3).
+- **Body** (400, 1 rem, 1.6) ; **Lead** (1,1 rem, encre douce) : introduction d'écran.
+- **Label** (700, 0,8 rem, capitales, 0,05 em) : étiquettes courtes en capitales (le tampon « Réponse enregistrée »). Pas de surtitre au-dessus d'un titre : le contexte (« Question 2 sur 5 · titre de la partie ») se lit sous le titre.
+- **Échelle réellement utilisée, en plus des rôles ci-dessus :** 1,5 rem (numéro de billet), 1,4 rem (code de partie), 1,15 rem (monogramme, verdict), 0,95 rem (légende de billet), 0,9 rem (aide), 0,85 rem (pied de page).
+
+## Layout
+
+Une colonne centrée de 44 rem au plus, marge de 1 rem ; l'en-tête et le pied de page suivent la même colonne. À partir de 60 rem, la préparation d'une partie passe à 64 rem en deux colonnes : liste des questions à gauche, éditeur à droite. Rythme par pas de 0,25, 0,5, 0,75, 1 et 1,25 rem. Les cartes se suivent à 1,25 rem, les éléments de liste à 0,5 ou 1 rem. La planche de QR est une grille `auto-fill` de colonnes de 12 rem au moins. Pas de point de rupture : tout est fluide.
+
+## Elevation & Depth
+
+Plat. La profondeur vient des bordures et du filet de couleur, jamais d'ombres. Seule la tuile du monogramme porte un cerclage (`0 0 0 1px` bordure). Les éléments fixes (message de statut sous l'en-tête, bannière PWA) se distinguent par une bordure de 2px ocre brûlé. Les réglages d'affichage ne flottent plus : ils sont en pied de page.
+
+### Named Rules
+**The Flat Rule.** Aucune ombre portée : si un élément doit se détacher, il prend une bordure.
+
+## Shapes
+
+Trois rayons : 0,5 rem (champs, résultats, tuile), 0,75 rem (cartes, choix, bannières), pilule 2 rem (boutons, pastilles, barres), rond pour les boutons de réglage. Les QR sont posés sur un carré blanc arrondi, et les cartes de la planche ont une bordure en pointillés de 2px (le billet à découper).
+
+## Components
+
+### Buttons
+Pilule, 2px de bordure, hauteur minimale 2,75 rem. Par défaut : surface, encre, bordure neutre ; au survol la bordure passe en ocre brûlé. **Principal** : fond et bordure ocre brûlé, texte `on-accent` (blanc en clair, #0f1419 en sombre) ; au survol, mélange à 85 % avec l'encre. Désactivé : opacité 0,6. Variante ronde (2,75 rem) pour les réglages.
+
+### Cards
+Surface, bordure de 1px, **filet de 4px en ocre en tête** (un fond clippé par l'arrondi, pas une bordure : plus de croissant aux angles), rayon 0,75 rem, marge intérieure de 1,25 rem. Variante « lien d'organisateur » : bordure pleine de 2px en ocre brûlé et fond teinté d'ocre à 10 % (jamais un filet d'un seul côté), toujours repliée en `details` juste sous le code de la partie, avant comme après le démarrage.
+
+### Inputs
+Bordure de 2px, rayon 0,5 rem, hauteur 2,75 rem au moins, étiquette en gras au-dessus. Cases et boutons radio de 1,4 rem, `accent-color` ocre brûlé.
+
+### Choice (réponse du joueur)
+Grande cible de 3,25 rem, bordure de 2px, rayon 0,75 rem. Coché : bordure ocre brûlé et fond teinté d'ocre à 12 %.
+
+### Results
+Ligne bordée de 1px (2px pour la bonne réponse et la mienne, seules à prendre du poids), libellé et décompte tabulaire, piste pilule de 0,5 rem (couleur filet) et barre ocre dont la largeur suit la part (transition 0,3 s) : à 0 %, la piste reste visible. Bonne réponse : bordure ocre brûlé et pastille.
+
+### Badge
+Pastille sur fond teinté d'encre à 10 %, 0,85 rem en gras.
+
+### Monogram (signature)
+Tuile 2,5 rem presque noire, « d » clair et « E » orange de marque, lettres serrées (-0,06 em), à côté du nom en Bricolage Grotesque 800.
+
+### QR card (signature)
+Billet à bordure en pointillés, QR centré sur fond blanc, numéro en grand (Bricolage Grotesque 800, 1,5 rem), « Scanne pour répondre » dessous ; le texte de la question est facultatif (case « Imprimer aussi le texte des questions », décochée par défaut). Ne se coupe pas entre deux pages à l'impression. À l'impression, tout le décor disparaît et la bordure passe en noir.
+
+### Ticket (signature)
+« Réponse enregistrée » : billet à bordure en pointillés de 2px en ocre brûlé, fond teinté d'ocre à 10 %, tampon incliné de 3° (étiquette en capitales, bordure de 2px). Le verdict reprend ce tampon en grand (1,2 à 1,6 rem fluide, bordure de 3px) avec deux formes : plein et ocre brûlé pour « Bonne réponse », barré, en pointillés et incliné à l'inverse pour « Raté » ; jamais deux mots seuls pour deux issues. Il remplace tout message système pendant l'attente du dévoilement.
+
+### Disclosure
+Les blocs repliables (`details`) montrent un chevron dessiné en CSS (bordure de 2px en ocre brûlé), qui pivote à l'ouverture.
+
+### Status, banner, preferences
+Message de statut fixe en bas au centre (visible seulement s'il a du texte), bannière PWA en haut. Les réglages d'affichage sont deux boutons pilule nommés (« Thème : Auto », « Affichage adapté ») en pied de page, avant la mention de version.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** passer le texte et les actions en ocre brûlé (#8a5d00 / #d9a441) ; garder l'ocre #c58a00 pour les filets, soulignements et barres.
+- **Do** garder des cibles tactiles d'au moins 2,75 rem, 3,25 rem pour une réponse.
+- **Do** fournir chaque couleur en jour et en nuit, et un état en affichage adapté.
+- **Do** montrer un état de chargement quand une action attend le serveur (le serveur fait foi).
+- **Do** demander une confirmation en deux temps, toujours au même gabarit « Confirmer : <action> », pour tout geste définitif (valider une réponse, dévoiler, exclure, supprimer) : 4 secondes côté organisateur (un double appui de moins de 0,4 s est ignoré côté joueur), 8 côté joueur, avec une annonce si le délai expire.
+- **Do** isoler les actions irréversibles de l'organisateur sous « Fin de soirée », loin de ce qui sert pendant la soirée.
+- **Do** faire dire à chaque bouton ce qu'il fait ; un réglage garde son nom et son état visibles.
+
+### Don't:
+- **Don't** ajouter d'ombre portée ni de dégradé.
+- **Don't** utiliser l'ocre #c58a00 pour du texte sur fond clair (contraste insuffisant).
+- **Don't** utiliser l'orange de marque (#fe8a18) ailleurs que dans le monogramme.
+- **Don't** poser un surtitre au-dessus d'un titre, ni un filet sur un seul côté d'un bloc arrondi (sauf le filet de tête des cartes de la famille).
+- **Don't** insérer du texte saisi par `innerHTML` (voir CLAUDE.md) ni animer en affichage adapté ou en mouvement réduit.
+
+## Ajouts de la 5e passe
+- Le bouton armé d'une confirmation montre son décompte : contour de 3px et barre de 4px qui se vide sur la durée du délai.
+- Le classement ne compte que les joueurs qui ont répondu ; une égalité se dit « ex æquo », jamais départagée à l'alphabet.
+- Le lien d'organisateur s'ouvre à la première arrivée tant qu'on ne l'a pas copié, partagé ou replié ; un bandeau (bordure de 2px, fond ocre à 10 %) signale les résultats dévoilés ailleurs jusqu'à ce qu'on les ait vus.
+- Administration en soirée : la prochaine question à dévoiler a seule le bouton plein, deux colonnes (questions, salle) à partir de 60 rem, « Tout dévoiler » disparaît une fois tout dévoilé.
+- Tailles ajoutées pour le tampon de verdict (clamp 1,2 à 1,6 rem) et le code de partie sous les QR (0,85 rem) : listées ici, signalées par le détecteur.
+
+## Ajouts de la 6e passe
+- Le « Raté » garde la forme en pointillés et l'inclinaison inverse, sans trait barré (un mot barré se lit « annulé ») ; les deux tampons ont la même largeur minimale. Le rang en fin de partie reprend le tampon plein (« Tu es 1er sur 2 »).
+- Les pastilles de bilan reprennent le tampon en petit : pleine pour « Réussie », en pointillés pour « Ratée ».
+- Le classement est une liste sans puces, avec le rang dit en toutes lettres (« 2e ex æquo ») ; jamais de numérotation qui contredit une égalité.
+- L'unique bouton plein de l'administration en soirée est la barre du bas (« Question N : montrer le résultat »), collante ; les cartes n'ont que des boutons secondaires. En brouillon, « Ajouter la question » n'est plein que sans question.
+- Le lien d'organisateur s'ouvre seulement sur une partie vide, tant qu'on ne l'a pas copié, partagé ou replié.
+- Le bandeau « Résultat dévoilé » est lui-même le lien (une cible de 44 px) ; le message de statut du bas devient muet (lecteurs d'écran seuls) quand la page affiche déjà l'information.
+- Après la confirmation d'une réponse, le bouton dit « Envoi de ta réponse… » ; sans nouvelle du serveur au bout de 8 s, il redevient actif et le dit.
+
+## Ajouts de la 7e passe
+- Le lien d'organisateur s'explique en une phrase (« Seule clé de la partie : perdue, tu perds la main »). « Démarrer la partie » et « Imprimer » sont sous la liste des questions, avant l'éditeur, avec leur message d'erreur.
+- Une question peut dire où est l'objet (facultatif, 60 caractères, jamais montré aux joueurs) : visible dans l'admin et imprimé sur son billet. En brouillon, on peut aussi monter et descendre les questions.
+- Après le démarrage, une question se corrige (« Corriger ») tant que personne n'a répondu et que son résultat n'est pas dévoilé. « Rouvrir ses réponses » efface les réponses d'un joueur aux questions encore cachées.
+- Le bouton armé d'une confirmation n'est pas remis à zéro par l'arrivée d'une vue : la vue est gardée et affichée dès que l'armement tombe ; les blocs dépliés le restent.
+- La barre du bas de l'organisateur est posée sur un fond (bordure de 1px) pour ne pas se mêler au texte qu'elle recouvre : « Dévoiler la question N », puis « Confirmer : question N ».
+- Écran du pseudo : un coup d'œil de spectateur dit quelle partie on rejoint, ou signale qu'elle n'existe pas. L'accueil explique un code invalide sous le champ.
+- Fin de partie : le tampon de rang ouvre la page (plein pour la 1re place, simple contour ensuite) ; les égalités se disent « à égalité ». La liste des questions reprend « Question N », comme le QR code ; une seule pastille par ligne.
+- Le bandeau de dévoilement s'ouvre sur un petit tampon. « Passer le téléphone à un autre joueur » est sur le billet ; « Changer de joueur (tu es X) » nomme le joueur courant.
+- « Affichage adapté : activé/désactivé » dit son état. Les barres de résultat sont en ocre brûlé (contraste ≥ 3:1). Plancher du tampon de verdict : 1,2 rem (clamp 1,2 à 1,6 rem).
+
+## Ajouts de la 8e passe
+- Barre du bas de l'organisateur : masquée pendant qu'un formulaire est ouvert et pendant qu'un autre bouton est armé. La prochaine question n'a plus de « Dévoiler » sur sa carte (badge « Prochaine à dévoiler »), la barre s'en charge.
+- « Corriger » ramène le regard à la carte quand on enregistre ou qu'on annule. Après Monter / Descendre, le focus revient sur le même geste. Monter et Descendre forment un seul groupe ; Supprimer reste à part.
+- Le formulaire d'ajout reste ouvert après un ajout, mais propose « Fermer » tant qu'il est vide. « Où est l'objet ? » est replié.
+- Brouillon : une ligne d'étape (« Étape 1 sur 4 … ») remplace la liste ; on dit que l'ajout est impossible après le démarrage. La planche d'impression prévient que les numéros suivent l'ordre actuel.
+- « Effacer ses réponses » remplace « Rouvrir ses réponses » ; le joueur en est prévenu à voix haute. Classement admin muet jusqu'au premier quiz dévoilé.
+- Dévoilement côté joueur : le bandeau est collé en bas de l'écran, sous la page, et ne pousse plus rien. Le grand tampon est réservé à « Bonne réponse » et « Raté » ; un sondage ou une absence de réponse prend le tampon ordinaire. Le rang garde « 1er » en minuscule (suffixe en exposant).
+- Typographie : espace insécable avant ? ! ; : dans les textes de question (`fr()`).
+- Un titre long a son filet sous le bloc, pas un soulignement par ligne. Les liens seuls sur une page ont une cible de 44 px.
+- Thème : trois boutons visibles (Auto, Clair, Sombre) au lieu d'un cycle ; réglages en deux colonnes.
+- Un second appui trop rapide sur la validation relance le décompte ; l'armement d'un bouton est annoncé aux lecteurs d'écran. Le code invalide s'explique entre le champ et le bouton, et l'erreur s'efface à la correction.
+- Répartition des résultats : le compte est sur la ligne du libellé.
+
+## Ajouts de la 9e passe
+- Admin démarrée : une question dévoilée tient en une ligne (« Bonne réponse : X ») ; sa répartition et son QR code restent derrière « Résultats et QR code », comme pour les autres. « Dévoiler » figure sur chaque carte non dévoilée ; la barre du bas n'est que le raccourci vers la prochaine. Plus d'« Effacer ses réponses » quand tout est dévoilé.
+- Brouillon : « Imprimer » précède « Démarrer ». Chaque carte garde « Modifier » et le groupe Monter / Descendre ; « Copier » et « Supprimer » sont derrière « Autres actions ». « Où est l'objet ? » a son chevron. L'éditeur d'une correction nomme la question (« Modifier : … »).
+- « Inviter des joueurs (lien et QR code) » remplace « Lien et QR code de la partie », pour ne pas le confondre avec le lien d'organisateur.
+- Joueur : une seule pastille d'état (« À répondre »), la ligne de la liste est entièrement cliquable ; le score dit « sur N quiz » et l'en-tête compte les questions répondues. Un raté prend la couleur d'erreur (tampon et pastille en pointillés). L'avis « l'organisateur a rouvert ta réponse » reste en haut de page jusqu'à ce qu'on ait répondu de nouveau. Un pseudo vide s'explique sous le champ, en français.
+- Réglages d'affichage : repliés derrière « Affichage : thème et texte adapté ». La barre du bas de l'organisateur touche le bas de l'écran (coins arrondis en haut seulement). Après une confirmation, l'invitation à confirmer est retirée de la zone d'état.
+- Gardés tels quels : bandeau sticky (en bas seulement quand la page dépasse l'écran), « Passer le téléphone » et « Changer de joueur » (un seul contrôle, deux entrées), « Organiser » avant « Rejoindre » (les joueurs arrivent par QR), pourcentage avant dévoilement (déjà soumis à un seuil de 2 réponses).
+
+## Ajouts de la 10e passe
+- Admin démarrée : aucune action affichée sur la carte ; « Corriger », « Fermer les réponses » et, pour une question hors ordre, « Dévoiler » sont derrière « Autres actions ». La barre du bas dit combien de joueurs ont répondu à la prochaine question. Plus de « aucun joueur » répété sur chaque carte.
+- Les gestes par joueur (« Effacer ses réponses », « Exclure ») nomment le joueur : `aria-label` au repos, libellé armé (« Confirmer : exclure Max »).
+- Brouillon : une ligne d'étapes numérotées (1 Questions · 2 Imprimer · 3 Démarrer · 4 Dévoiler) avec l'étape en cours soulignée d'ocre.
+- Joueur : « Question suivante » est un bouton secondaire ; « Passer le téléphone » est un lien-texte. Le formulaire de réponse a son message (« Choisis une réponse. »), pas la bulle du navigateur. Le bandeau de dévoilement : tampon, puis la question sur sa ligne, sans « : ».
+- Fin de partie : le tampon de rang dit « Tu es 1er sur 4 » ; l'égalité est dite à côté, avec les noms. Ma ligne du classement a la forme d'un billet en pointillés. Dans la répartition, seule la barre de la bonne réponse est pleine.
+- Thème : « Auto », « Clair », « Sombre » ; ce que l'appareil impose en Auto est dit en infobulle. Un champ en erreur prend la couleur d'erreur (`aria-invalid`). L'accueil n'est plus défilé à l'arrivée (`focus` sans défilement).
+- Gardé tel quel : formulaire d'ajout ouvert après un ajout (on enchaîne les objets), donc « Démarrer » descend avec la liste.

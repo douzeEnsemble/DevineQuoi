@@ -1,0 +1,205 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-17T16:00:00Z",
+  "title": "Design System: DevineQuoi",
+  "extensions": {
+    "colorMeta": {
+      "ocre": {
+        "role": "primary",
+        "displayName": "Ocre",
+        "canonical": "#c58a00",
+        "tonalRamp": [
+          "#3a2900",
+          "#5c4000",
+          "#8a5d00",
+          "#a87500",
+          "#c58a00",
+          "#dba933",
+          "#ecce7a",
+          "#f8eac4"
+        ]
+      },
+      "ocre-brule": {
+        "role": "primary",
+        "displayName": "Ocre brûlé",
+        "canonical": "#8a5d00",
+        "tonalRamp": [
+          "#2e1f00",
+          "#4a3300",
+          "#6b4800",
+          "#8a5d00",
+          "#a87500",
+          "#c58a00",
+          "#d9a441",
+          "#e6c27a"
+        ]
+      },
+      "encre": {
+        "role": "neutral",
+        "displayName": "Encre",
+        "canonical": "#05131d",
+        "tonalRamp": [
+          "#05131d",
+          "#1c2a34",
+          "#3d4650",
+          "#6b7480",
+          "#9aa3ad",
+          "#d5d8dc",
+          "#eef0f2",
+          "#ffffff"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Titre de page, souligné d'ocre."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Titres de section."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Texte courant en police système."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Surtitre en capitales."
+      }
+    },
+    "shadows": [
+      {
+        "name": "monogram-ring",
+        "value": "0 0 0 1px var(--border)",
+        "purpose": "Cerclage de la tuile du monogramme ; seule exception au plat."
+      }
+    ],
+    "motion": [
+      {
+        "name": "result-bar",
+        "value": "width 0.3s",
+        "purpose": "Croissance de la barre de répartition ; supprimée en affichage adapté et mouvement réduit."
+      }
+    ],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Action principale de l'écran, pilule pleine.",
+      "html": "<button class=\"ds-btn ds-primary\">Répondre</button>",
+      "css": ".ds-btn{font:inherit;font-weight:600;color:#05131d;background:#fff;border:2px solid #d5d8dc;border-radius:2rem;padding:.45em 1.1em;min-height:2.75rem;cursor:pointer}.ds-btn:hover{border-color:#8a5d00}.ds-btn:focus-visible{outline:2px solid #1d5fbf;outline-offset:2px}.ds-primary{background:#8a5d00;border-color:#8a5d00;color:#fff;padding:.6em 1.1em}.ds-primary:hover{background:color-mix(in srgb,#8a5d00 85%,#05131d)}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Action secondaire, pilule à bordure.",
+      "html": "<button class=\"ds-btn\">Changer de joueur</button>",
+      "css": ".ds-btn{font:inherit;font-weight:600;color:#05131d;background:#fff;border:2px solid #d5d8dc;border-radius:2rem;padding:.45em 1.1em;min-height:2.75rem;cursor:pointer}.ds-btn:hover{border-color:#8a5d00}.ds-btn:focus-visible{outline:2px solid #1d5fbf;outline-offset:2px}"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Carte à filet ocre en tête.",
+      "html": "<div class=\"ds-card\"><h2>Question 1</h2><p>Quel est cet objet ?</p></div>",
+      "css": ".ds-card{background:#fff;color:#05131d;border:1px solid #d5d8dc;border-top:4px solid #c58a00;border-radius:.75rem;padding:1.25rem;font:1rem/1.6 system-ui,sans-serif}.ds-card h2{font-family:'Bricolage Grotesque',sans-serif;font-size:1.35rem;font-weight:700;margin:0 0 .75rem}"
+    },
+    {
+      "name": "Choice",
+      "kind": "custom",
+      "refersTo": "choice",
+      "description": "Réponse du joueur, grande cible tactile.",
+      "html": "<label class=\"ds-choice\"><input type=\"radio\" checked> Une clé à molette</label>",
+      "css": ".ds-choice{display:flex;gap:.75rem;align-items:center;font:500 1rem system-ui,sans-serif;min-height:3.25rem;padding:.6rem .9rem;border:2px solid #8a5d00;border-radius:.75rem;background:color-mix(in srgb,#c58a00 12%,#fff);cursor:pointer}.ds-choice input{width:1.4rem;height:1.4rem;accent-color:#8a5d00}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Champ de saisie du pseudo ou d'une question.",
+      "html": "<input class=\"ds-input\" type=\"text\" value=\"Renaud\">",
+      "css": ".ds-input{width:100%;font:1rem system-ui,sans-serif;color:#05131d;background:#fff;border:2px solid #d5d8dc;border-radius:.5rem;padding:.55rem .7rem;min-height:2.75rem}.ds-input:focus-visible{outline:2px solid #1d5fbf;outline-offset:2px}"
+    },
+    {
+      "name": "Result Row",
+      "kind": "custom",
+      "refersTo": "badge",
+      "description": "Répartition des réponses avec barre ocre.",
+      "html": "<div class=\"ds-result\"><span>Une clé à molette</span><span>60 %</span><i class=\"ds-bar\"></i></div>",
+      "css": ".ds-result{display:grid;grid-template-columns:1fr auto;gap:.15rem .75rem;padding:.6rem .75rem;border:2px solid #8a5d00;border-radius:.5rem;font:600 1rem system-ui,sans-serif}.ds-bar{grid-column:1/-1;height:.5rem;width:60%;background:#c58a00;border-radius:2rem}"
+    },
+    {
+      "name": "Monogram",
+      "kind": "custom",
+      "refersTo": "monogram-tile",
+      "description": "Tuile dE de la famille douzeEnsemble.",
+      "html": "<span class=\"ds-tile\">d<b>E</b></span>",
+      "css": ".ds-tile{display:flex;align-items:center;justify-content:center;width:2.5rem;height:2.5rem;border-radius:.5rem;background:#14110f;color:#fffdf9;box-shadow:0 0 0 1px #d5d8dc;font:800 1.15rem 'Bricolage Grotesque',sans-serif;letter-spacing:-.06em}.ds-tile b{color:#fe8a18}"
+    },
+    {
+      "name": "QR Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Billet en pointillés pour la planche imprimable.",
+      "html": "<figure class=\"ds-qr\"><div class=\"ds-qrbox\"></div><figcaption>Question 1</figcaption></figure>",
+      "css": ".ds-qr{margin:0;padding:.75rem;border:2px dashed #d5d8dc;border-radius:.75rem;text-align:center;font:.95rem system-ui,sans-serif}.ds-qrbox{width:8rem;height:8rem;margin:0 auto .5rem;background:#fff;border-radius:.5rem;border:1px solid #d5d8dc}"
+    },
+    {
+      "name": "Ticket",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Réponse enregistrée : billet en pointillés avec tampon incliné.",
+      "html": "<section class=\"ds-ticket\"><p class=\"ds-stamp\">Réponse enregistrée</p><p><b>Ta réponse : Un chien</b></p><p>Rendez-vous au dévoilement. Tu as répondu à 1 question sur 2.</p></section>",
+      "css": ".ds-ticket{padding:1rem 1.25rem;border:2px dashed #8a5d00;border-radius:.75rem;background:color-mix(in srgb,#c58a00 10%,#fff);font:1rem/1.6 system-ui,sans-serif;color:#05131d}.ds-ticket p{margin:.35rem 0}.ds-stamp{display:inline-block;transform:rotate(-3deg);padding:.15em .7em;border:2px solid #8a5d00;border-radius:.5rem;color:#8a5d00;font:800 1rem 'Bricolage Grotesque',sans-serif;text-transform:uppercase;letter-spacing:.06em}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Le classeur à onglets, version ticket de rallye",
+    "overview": "DevineQuoi est l'intercalaire ocre du classeur douzeEnsemble : la page reste neutre, claire ou sombre, et la couleur ne vit que dans l'onglet. Par-dessus ce cadre de famille, une signature propre au jeu : le ticket de rallye.",
+    "keyCharacteristics": [
+      "Un seul accent, l'ocre, jamais en grande surface.",
+      "Titres en Bricolage Grotesque très gras, texte en police système.",
+      "Plat : aucune ombre, bordures de 2px, filet de 4px en tête de carte.",
+      "Boutons pilule ; l'action principale est pleine.",
+      "Thème Auto / Clair / Sombre et mode « affichage adapté » (texte à 118 %, contraste renforcé, sans animation), nommés en toutes lettres en pied de page."
+    ],
+    "rules": [
+      {
+        "name": "The Onglet Rule",
+        "body": "L'ocre est la seule couleur de la page ; on l'emploie en filets, soulignements et barres, et le texte qui doit se lire passe en ocre brûlé.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Inks Rule",
+        "body": "Tout choix de couleur a deux valeurs, jour et nuit ; aucune couleur n'est écrite en dur hors tuile du monogramme et fond blanc des QR.",
+        "section": "colors"
+      },
+      {
+        "name": "The Flat Rule",
+        "body": "Aucune ombre portée : si un élément doit se détacher, il prend une bordure.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do passer le texte et les actions en ocre brûlé (#8a5d00 / #d9a441) ; garder l'ocre #c58a00 pour les filets, soulignements et barres.",
+      "Do garder des cibles tactiles d'au moins 2,75 rem, 3,25 rem pour une réponse.",
+      "Do fournir chaque couleur en jour et en nuit, et un état en affichage adapté.",
+      "Do montrer un état de chargement quand une action attend le serveur (le serveur fait foi).",
+      "Do demander une confirmation en deux temps, toujours au même gabarit « Confirmer : <action> », pour tout geste définitif (valider une réponse, dévoiler, exclure, supprimer) : 4 secondes côté organisateur, 8 côté joueur, avec une annonce si le délai expire.",
+      "Do isoler les actions irréversibles de l'organisateur sous « Fin de soirée », loin de ce qui sert pendant la soirée.",
+      "Do faire dire à chaque bouton ce qu'il fait ; un réglage garde son nom et son état visibles."
+    ],
+    "donts": [
+      "Don't ajouter d'ombre portée ni de dégradé.",
+      "Don't utiliser l'ocre #c58a00 pour du texte sur fond clair (contraste insuffisant).",
+      "Don't utiliser l'orange de marque (#fe8a18) ailleurs que dans le monogramme.",
+      "Don't poser un surtitre au-dessus d'un titre, ni un filet sur un seul côté d'un bloc arrondi (sauf le filet de tête des cartes de la famille).",
+      "Don't insérer du texte saisi par innerHTML ni animer en affichage adapté ou en mouvement réduit."
+    ]
+  }
+}
