@@ -24,9 +24,9 @@ describe("accueil", () => {
   it("présente le jeu et propose d'organiser ou de rejoindre", () => {
     mountHome(root, { navigate });
     expect(document.title).toBe("DevineQuoi");
-    expect(root.querySelector("h1")!.textContent).toBe("DevineQuoi");
+    expect(root.querySelector("h1")!.textContent).toBe("Réponds maintenant, découvre plus tard");
     expect(Array.from(root.querySelectorAll("h2")).map((h2) => h2.textContent)).toEqual(["Organiser une partie", "Rejoindre une partie"]);
-    expect(root.querySelector("section:nth-of-type(2) .hint")!.textContent).toBe("Le plus simple : scanne le QR code d'un objet.");
+    expect(root.querySelector("section:nth-of-type(2) .hint")!.textContent).toBe("Le plus simple : scanne le QR code d'un objet. Sinon, tape le code de la partie (4 à 10 lettres ou chiffres).");
     const title = root.querySelector<HTMLInputElement>("#game-title")!;
     expect(title.getAttribute("maxlength")).toBe("80");
     expect(title.required).toBe(true);
@@ -109,6 +109,19 @@ describe("accueil", () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it("range le message d'erreur sous le champ et l'efface dès qu'on corrige", () => {
+    mountHome(root, { navigate });
+    const input = root.querySelector<HTMLInputElement>("#game-code")!;
+    input.value = "ab";
+    submit(forms()[1]);
+    expect(input.nextElementSibling!.className).toBe("error");
+    expect(input.nextElementSibling!.textContent).toContain("Ce code n'est pas valide");
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    input.dispatchEvent(new Event("input"));
+    expect(input.hasAttribute("aria-invalid")).toBe(false);
+    expect(input.nextElementSibling!.textContent).toBe("");
+  });
+
   it("rend une fonction de nettoyage", () => {
     expect(mountHome(root, { navigate })()).toBeUndefined();
   });
@@ -117,10 +130,10 @@ describe("accueil", () => {
 describe("structure", () => {
   it("a une structure exacte, vide puis avec parties", () => {
     mountHome(root, { navigate });
-    expect(root.innerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<h1>DevineQuoi</h1><p class="lead">Un quiz d'objets : un QR code par objet, une réponse maintenant, le résultat plus tard.</p><section class="card"><h2>Organiser une partie</h2><form class="inline-form"><label for="game-title">Titre de la partie</label><input id="game-title" type="text" maxlength="80" required="" placeholder="Rallye de la maison"><button type="submit" class="btn primary">Créer la partie</button></form><p class="error" role="alert"></p></section><section class="card"><h2>Rejoindre une partie</h2><p class="hint">Le plus simple : scanne le QR code d'un objet.</p><form class="inline-form"><label for="game-code">Code de la partie</label><input id="game-code" type="text" maxlength="10" required="" autocapitalize="characters" autocomplete="off"><button type="submit" class="btn">Rejoindre</button></form></section>"`);
+    expect(root.innerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<h1>Réponds maintenant, découvre plus tard</h1><p class="lead">Un quiz d'objets : un QR code par objet, et le résultat arrive au dévoilement.</p><section class="card"><h2>Organiser une partie</h2><form class="inline-form"><label for="game-title">Titre de la partie</label><input id="game-title" type="text" maxlength="80" required="" placeholder="Rallye de la maison"><button type="submit" class="btn primary">Créer la partie</button></form><p class="error" role="alert"></p></section><section class="card"><h2>Rejoindre une partie</h2><p class="hint">Le plus simple : scanne le QR code d'un objet. Sinon, tape le code de la partie (4 à 10 lettres ou chiffres).</p><form class="inline-form"><label for="game-code">Code de la partie</label><input id="game-code" type="text" maxlength="10" required="" autocapitalize="characters" autocomplete="off" placeholder="Ex. K7M2QX"><p class="error" role="alert"></p><button type="submit" class="btn">Rejoindre</button></form></section>"`);
     rememberOwned({ code: "AAAAAA", token: "t".repeat(30), title: "Ma soirée" });
     rememberPlayed({ code: "BBBBBB", title: "Chez Léa" });
     mountHome(root, { navigate });
-    expect(root.innerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<h1>DevineQuoi</h1><p class="lead">Un quiz d'objets : un QR code par objet, une réponse maintenant, le résultat plus tard.</p><section class="card"><h2>Organiser une partie</h2><form class="inline-form"><label for="game-title">Titre de la partie</label><input id="game-title" type="text" maxlength="80" required="" placeholder="Rallye de la maison"><button type="submit" class="btn primary">Créer la partie</button></form><p class="error" role="alert"></p></section><section class="card"><h2>Rejoindre une partie</h2><p class="hint">Le plus simple : scanne le QR code d'un objet.</p><form class="inline-form"><label for="game-code">Code de la partie</label><input id="game-code" type="text" maxlength="10" required="" autocapitalize="characters" autocomplete="off"><button type="submit" class="btn">Rejoindre</button></form></section><section class="card"><h2>Mes parties organisées</h2><ul class="plain-list"><li><a href="#/admin/AAAAAA/tttttttttttttttttttttttttttttt">Ma soirée</a></li></ul></section><section class="card"><h2>Parties jouées</h2><ul class="plain-list"><li><a href="#/p/BBBBBB">Chez Léa</a></li></ul></section>"`);
+    expect(root.innerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<h1>Réponds maintenant, découvre plus tard</h1><p class="lead">Un quiz d'objets : un QR code par objet, et le résultat arrive au dévoilement.</p><section class="card"><h2>Organiser une partie</h2><form class="inline-form"><label for="game-title">Titre de la partie</label><input id="game-title" type="text" maxlength="80" required="" placeholder="Rallye de la maison"><button type="submit" class="btn primary">Créer la partie</button></form><p class="error" role="alert"></p></section><section class="card"><h2>Rejoindre une partie</h2><p class="hint">Le plus simple : scanne le QR code d'un objet. Sinon, tape le code de la partie (4 à 10 lettres ou chiffres).</p><form class="inline-form"><label for="game-code">Code de la partie</label><input id="game-code" type="text" maxlength="10" required="" autocapitalize="characters" autocomplete="off" placeholder="Ex. K7M2QX"><p class="error" role="alert"></p><button type="submit" class="btn">Rejoindre</button></form></section><section class="card"><h2>Mes parties organisées</h2><ul class="plain-list"><li><a href="#/admin/AAAAAA/tttttttttttttttttttttttttttttt">Ma soirée</a></li></ul></section><section class="card"><h2>Parties jouées</h2><ul class="plain-list"><li><a href="#/p/BBBBBB">Chez Léa</a></li></ul></section>"`);
   });
 });

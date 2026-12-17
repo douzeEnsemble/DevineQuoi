@@ -2,9 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClientMessage } from "../../shared/types";
 import { ownedGames } from "../lib/games";
+import { ownerKeySaved } from "../lib/memo";
 import { fakeConnection } from "../test/fakeConnection";
 import { adminQuestion, adminView, playerView } from "../test/factories";
-import { isAdminView, mountAdmin } from "./admin";
+import { CONFIRM_DELAY_MS } from "../components/confirmButton";
+import { COPIED_MS, isAdminView, mountAdmin } from "./admin";
 
 const TOKEN = "t".repeat(43);
 let root: HTMLElement;
@@ -12,6 +14,7 @@ let connection: ReturnType<typeof fakeConnection>;
 const connect = vi.fn();
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
   document.body.innerHTML = '<div id="status" role="status"></div>';
   root = document.createElement("main");
   document.body.append(root);
@@ -78,11 +81,12 @@ describe("connexion", () => {
     expect(ownedGames()).toEqual([{ code: "ABC123", token: TOKEN, title: "Ma soirée" }]);
     expect(document.title).toBe("Ma soirée · Organiser · DevineQuoi");
     const owner = body().querySelector(".owner-link")!;
-    expect(owner.querySelector("h2")!.textContent).toBe("Ton lien d'organisateur");
-    expect(owner.textContent).toContain("Garde cette adresse : c'est la seule clé de la partie.");
+    expect(owner.tagName).toBe("DETAILS");
+    expect(owner.querySelector("summary")!.textContent).toBe("Ton lien d'organisateur (la seule clé de la partie)");
+    expect(owner.textContent).toContain("Seule clé de la partie : perdue, tu perds la main.");
     expect(owner.querySelector("code")!.textContent).toBe(`${location.origin}${location.pathname}#/admin/ABC123/${TOKEN}`);
-    expect(owner.querySelector("details")).toBeNull();
-    expect(body().children[1]).toBe(owner);
+    // Même présentation avant et après le démarrage : replié, juste sous le code de la partie.
+    expect(body().children[2]).toBe(owner);
   });
 });
 
@@ -91,7 +95,7 @@ describe("brouillon", () => {
     mount();
     connection.emitView(adminView());
     expect(body().querySelector("h1")!.textContent).toBe("Rallye");
-    expect(texts("h2")).toEqual(["Ton lien d'organisateur", "Questions (0)"]);
+    expect(texts("h2")).toEqual([]);
     expect(button("Démarrer la partie")).toBeUndefined();
     expect(body().textContent).toContain("Ajoute au moins une question pour pouvoir démarrer.");
     expect(body().querySelector("form.editor")).not.toBeNull();
@@ -111,12 +115,13 @@ describe("brouillon", () => {
   it("liste les questions avec leur bonne réponse", () => {
     mount();
     connection.emitView(adminView({ questions: [adminQuestion(), adminQuestion({ id: "q2abcd9z", text: "Sondage ?", kind: "poll", correct: null })] }));
-    expect(texts("h2")).toEqual(["Ton lien d'organisateur", "Questions (2)"]);
+    expect(texts("h2")).toEqual(["Questions (2)"]);
+    expect(body().querySelector("details.link-block summary")!.textContent).toBe("Renommer la partie");
     const cards = body().querySelectorAll("ol.cards > li");
     expect(cards).toHaveLength(2);
-    expect(cards[0].querySelector("p")!.textContent).toBe("Que voit-on ? Quiz");
+    expect(cards[0].querySelector("p")!.textContent).toBe("Question 1 · Que voit-on\u202f? Quiz");
     expect(Array.from(cards[0].querySelectorAll("ul li")).map((li) => li.textContent)).toEqual(["Un chat", "Un chien ✓ (bonne réponse)"]);
-    expect(cards[1].querySelector("p")!.textContent).toBe("Sondage ? Sondage");
+    expect(cards[1].querySelector("p")!.textContent).toBe("Question 2 · Sondage\u202f? Sondage");
     expect(cards[1].textContent).not.toContain("✓");
   });
 
@@ -125,7 +130,7 @@ describe("brouillon", () => {
     connection.emitView(adminView());
     const form = body().querySelector<HTMLFormElement>("form.editor")!;
     form.querySelector("textarea")!.value = "Q ?";
-    const inputs = form.querySelectorAll<HTMLInputElement>('input[type="text"]');
+    const inputs = form.querySelectorAll<HTMLInputElement>('input[type="text"][aria-label]');
     inputs[0].value = "A";
     inputs[0].dispatchEvent(new Event("input"));
     inputs[1].value = "B";
@@ -133,7 +138,7 @@ describe("brouillon", () => {
     form.dispatchEvent(new Event("submit", { cancelable: true }));
     expect(connection.send).toHaveBeenCalledExactlyOnceWith({
       type: "addQuestion",
-      question: { id: expect.stringMatching(/^[a-z0-9]{8}$/), text: "Q ?", kind: "quiz", answers: ["A", "B"], correct: 0, shuffle: false },
+      question: { id: expect.stringMatching(/^[a-z0-9]{8}$/), text: "Q ?", kind: "quiz", answers: ["A", "B"], correct: 0, shuffle: false, place: "" },
     });
   });
 
@@ -141,11 +146,11 @@ describe("brouillon", () => {
     mount();
     connection.emitView(adminView({ questions: [adminQuestion()] }));
     button("Modifier").click();
-    expect(body().querySelector("form.editor h3")!.textContent).toBe("Modifier la question");
+    expect(body().querySelector("form.editor h3")!.textContent).toBe("Modifier : Que voit-on\u202f?");
     body().querySelector("form.editor")!.dispatchEvent(new Event("submit", { cancelable: true }));
     expect(connection.send).toHaveBeenCalledExactlyOnceWith({
       type: "updateQuestion",
-      question: { id: "q1abcd9z", text: "Que voit-on ?", kind: "quiz", answers: ["Un chat", "Un chien"], correct: 1, shuffle: false },
+      question: { id: "q1abcd9z", text: "Que voit-on ?", kind: "quiz", answers: ["Un chat", "Un chien"], correct: 1, shuffle: false, place: "" },
     });
   });
 
@@ -164,7 +169,7 @@ describe("brouillon", () => {
     connection.emitView(adminView({ questions: [adminQuestion()] }));
     button("Supprimer").click();
     expect(connection.send).not.toHaveBeenCalled();
-    button("Confirmer la suppression").click();
+    button("Confirmer : supprimer").click();
     expect(connection.send).toHaveBeenCalledExactlyOnceWith({ type: "removeQuestion", id: "q1abcd9z" });
   });
 
@@ -191,33 +196,91 @@ describe("partie démarrée", () => {
   it("montre l'état de chaque question et ses décomptes", () => {
     mount();
     connection.emitView(started());
-    expect(texts("ol.cards > li h3")).toEqual(["Que voit-on ?", "Fermée", "Finie"]);
-    expect(texts("ol.cards > li > p")).toEqual(["Quiz Réponses ouvertes 3 réponses", "Quiz Réponses closes 1 réponse", "Quiz Dévoilée 0 réponse"]);
+    expect(texts("ol.cards > li h3")).toEqual(["Question 1 · Que voit-on\u202f?", "Question 2 · Fermée", "Question 3 · Finie"]);
+    expect(texts("ol.cards > li > p:first-of-type")).toEqual(["Quiz Réponses ouvertes Prochaine à dévoiler 3/2 réponses", "Quiz Réponses fermées 1/2 réponses", "Quiz Dévoilée 0/2 réponses"]);
+    // Le badge dit l'état ; une seule phrase, au-dessus de la liste, explique la différence entre fermer et dévoiler.
+    expect(texts("ol.cards > li > p.hint")).toEqual(["Bonne réponse : Un chien"]);
+    expect(texts(".admin-cols .hint")).toContain("Fermer les réponses : plus personne ne peut répondre. Dévoiler : les joueurs voient le résultat, et les réponses se ferment.");
     expect(body().querySelectorAll("ol.cards > li")[0].querySelector(".is-correct")!.textContent).toContain("2 (67 %)");
+  });
+
+  it("résume une question dévoilée en une ligne, la répartition reste derrière le même bloc", () => {
+    mount();
+    connection.emitView(started());
+    const [open, , revealed] = Array.from(body().querySelectorAll("ol.cards > li"));
+    for (const card of [open, revealed]) {
+      expect(card.querySelector(":scope > .results")).toBeNull();
+      expect(card.querySelector("details.link-block summary")!.textContent).toBe("Résultats et QR code");
+      expect(card.querySelector("details .results")).not.toBeNull();
+    }
+    expect(revealed.querySelector(":scope > p.hint")!.textContent).toBe("Bonne réponse : Un chien");
+    connection.emitView(started({ questions: [adminQuestion({ kind: "poll", correct: null, revealed: true, closed: true })] }));
+    expect(body().querySelector("ol.cards > li > p.hint")!.textContent).toBe("Sondage dévoilé.");
+  });
+
+  it("range les gestes irréversibles sous « Fin de soirée », après le classement", () => {
+    mount();
+    connection.emitView(started());
+    const headings = texts("h2");
+    expect(headings.at(-1)).toBe("Fin de soirée");
+    expect(headings.indexOf("Classement")).toBeLessThan(headings.indexOf("Fin de soirée"));
+    expect(button("Tout dévoiler")).toBeDefined();
+    expect(body().querySelector(".actions > .btn[href*='print']")).not.toBeNull();
+    const room = Array.from(body().querySelectorAll("h2")).at(-1)!.parentElement!;
+    expect(room.lastElementChild!.textContent).toContain("Tout dévoiler");
+    // Questions d'un côté, salle de l'autre : deux colonnes sur grand écran.
+    expect(body().querySelector(".admin-cols")!.children).toHaveLength(2);
+  });
+
+  it("n'offre « Tout dévoiler » que s'il reste une question cachée, et le dit une fois la soirée finie", () => {
+    const revealed = (id: string) => adminQuestion({ id, closed: true, revealed: true, counts: [0, 0], answered: 0 });
+    mount();
+    connection.emitView(started({ questions: [revealed("q1abcd9z"), revealed("q2abcd9z")] }));
+    expect(button("Tout dévoiler")).toBeUndefined();
+    expect(button("Ouvrir le classement")).toBeDefined();
+    connection.emitView(started({ questions: [revealed("q1abcd9z")], leaderboardOpen: true }));
+    expect(button("Ouvrir le classement")).toBeUndefined();
+    expect(body().querySelector(".admin-cols")!.lastElementChild!.lastElementChild!.textContent).toBe("Tout est dévoilé et le classement est ouvert aux joueurs.");
+  });
+
+  it("a un seul bouton plein, dans la barre du bas, pour la prochaine question à dévoiler", () => {
+    mount();
+    connection.emitView(started());
+    expect(Array.from(body().querySelectorAll<HTMLButtonElement>("ol.cards button.primary"))).toHaveLength(0);
+    const bar = body().querySelector(".next-bar")!;
+    expect(Array.from(bar.querySelectorAll("button")).map((b) => [b.textContent, b.className])).toEqual([["Dévoiler la question 1", "btn primary"]]);
+    (bar.querySelector("button") as HTMLButtonElement).click();
+    (bar.querySelector("button") as HTMLButtonElement).click();
+    expect(connection.send).toHaveBeenCalledExactlyOnceWith({ type: "revealQuestion", id: "q1abcd9z" });
+    // Tout est dévoilé : plus de barre.
+    connection.emitView(started({ questions: [adminQuestion({ closed: true, revealed: true })] }));
+    expect(body().querySelector(".next-bar")).toBeNull();
   });
 
   it("n'offre que les actions encore possibles pour chaque question", () => {
     mount();
     connection.emitView(started());
-    const actions = Array.from(body().querySelectorAll("ol.cards > li")).map((card) => Array.from(card.querySelectorAll(".actions button")).map((b) => b.textContent));
-    expect(actions).toEqual([["Clore les réponses", "Dévoiler"], ["Dévoiler"], []]);
+    // Rien d'affiché sur la carte : les gestes sont derrière « Autres actions », et la prochaine question se dévoile par la barre.
+    const actions = Array.from(body().querySelectorAll("ol.cards > li")).map((card) => Array.from(card.querySelectorAll("details.more button")).map((b) => b.textContent));
+    expect(actions).toEqual([["Fermer les réponses"], ["Dévoiler"], []]);
+    expect(body().querySelectorAll("ol.cards > li > .actions")).toHaveLength(0);
   });
 
   it("clôt, dévoile, dévoile tout et ouvre le classement après confirmation", () => {
     mount();
     connection.emitView(started());
-    const card = body().querySelectorAll("ol.cards > li")[0];
-    const press = (label: string, confirmLabel: string) => {
+    const cards = body().querySelectorAll("ol.cards > li");
+    const press = (card: Element, label: string, confirmLabel: string) => {
       Array.from(card.querySelectorAll("button")).find((b) => b.textContent === label)!.click();
       Array.from(card.querySelectorAll("button")).find((b) => b.textContent === confirmLabel)!.click();
     };
-    press("Clore les réponses", "Confirmer : clore");
-    press("Dévoiler", "Confirmer : dévoiler");
+    press(cards[0], "Fermer les réponses", "Confirmer : fermer");
+    press(cards[1], "Dévoiler", "Confirmer : dévoiler la question 2");
     confirm("Tout dévoiler", "Confirmer : tout dévoiler");
     confirm("Ouvrir le classement", "Confirmer : ouvrir");
     expect(connection.send.mock.calls.map(([msg]) => msg)).toEqual([
       { type: "closeQuestion", id: "q1abcd9z" },
-      { type: "revealQuestion", id: "q1abcd9z" },
+      { type: "revealQuestion", id: "q2abcd9z" },
       { type: "revealAll" },
       { type: "openLeaderboard" },
     ]);
@@ -234,16 +297,18 @@ describe("partie démarrée", () => {
     mount();
     connection.emitView(started());
     expect(body().textContent).toContain("Joueurs (2)");
-    expect(texts("ul.plain-list > li").map((t) => t!.replace(/Exclure$/, ""))).toEqual(["Léa · 2 réponses ", "Tom · 1 réponse "]);
-    Array.from(body().querySelectorAll("ul.plain-list > li button"))[1].dispatchEvent(new Event("click"));
-    button("Confirmer l'exclusion").click();
+    expect(texts("ul.players > li")).toEqual(["Léa · 2 réponsesEffacer ses réponsesExclure", "Tom · 1 réponseEffacer ses réponsesExclure"]);
+    // Chaque geste nomme le joueur visé, pour les lecteurs d'écran comme sur le bouton armé.
+    expect(Array.from(body().querySelectorAll("ul.players > li button")).map((b) => b.getAttribute("aria-label"))).toEqual(["Effacer ses réponses (pour Léa)", "Exclure (Léa)", "Effacer ses réponses (pour Tom)", "Exclure (Tom)"]);
+    Array.from(body().querySelectorAll("ul.players > li button"))[3].dispatchEvent(new Event("click"));
+    button("Confirmer : exclure Tom").click();
     expect(connection.send).toHaveBeenCalledExactlyOnceWith({ type: "kickPlayer", name: "Tom" });
   });
 
   it("montre le classement et les cas sans joueur", () => {
     mount();
     connection.emitView(started());
-    expect(texts("ol:not(.cards) > li")).toEqual(["Léa : 2", "Tom : 0"]);
+    expect(texts("ul.ranking > li")).toEqual(["1er · Léa : 2", "2e · Tom : 0"]);
     connection.emitView(started({ players: [], leaderboard: [] }));
     expect(body().textContent).toContain("Personne n'a encore rejoint la partie.");
     expect(body().textContent).toContain("Aucun joueur pour l'instant.");
@@ -254,7 +319,7 @@ describe("partie démarrée", () => {
     connection.emitView(started());
     const blocks = body().querySelectorAll("details.link-block");
     expect(blocks).toHaveLength(4);
-    expect(blocks[0].querySelector("summary")!.textContent).toBe("Lien et QR code de la partie");
+    expect(blocks[0].querySelector("summary")!.textContent).toBe("Inviter des joueurs (lien et QR code)");
     expect(blocks[0].querySelector("code")!.textContent).toBe(`${location.origin}${location.pathname}#/p/ABC123`);
     expect(blocks[1].querySelector("code")!.textContent).toBe(`${location.origin}${location.pathname}#/q/ABC123/q1abcd9z`);
     expect(blocks[1].querySelector(".qr")!.getAttribute("aria-label")).toBe("QR code : Lien et QR code de la question");
@@ -282,11 +347,11 @@ describe("structure", () => {
   it("a une structure exacte en brouillon et en partie", () => {
     mount();
     connection.emitView(adminView({ questions: [adminQuestion(), adminQuestion({ id: "q2abcd9z", text: "Sondage ?", kind: "poll", correct: null })] }));
-    expect(html()).toMatchInlineSnapshot(`"<h1>Rallye</h1><section class="owner-link"><h2>Ton lien d'organisateur</h2><p class="hint">Garde cette adresse : c'est la seule clé de la partie. Qui la possède peut tout modifier.</p><p><code>http://localhost:3000/#/admin/ABC123/ttttttttttttttttttttttttttttttttttttttttttt</code></p><button type="button" class="btn">Copier le lien d'organisateur</button></section><form class="inline-form"><label for="title">Titre de la partie</label><input id="title" type="text" maxlength="80" value="Rallye" required=""><button type="submit" class="btn">Renommer</button></form><p class="hint">Une fois la partie démarrée, les questions ne se modifient plus.</p><h2>Questions (2)</h2><ol class="cards"><li class="card"><p><strong>Que voit-on ?</strong> <span class="badge">Quiz</span></p><ul><li>Un chat</li><li>Un chien ✓ (bonne réponse)</li></ul><div class="actions"><button type="button" class="btn">Modifier</button><button type="button" class="btn">Copier</button><button type="button" class="btn">Supprimer</button></div></li><li class="card"><p><strong>Sondage ?</strong> <span class="badge">Sondage</span></p><ul><li>Un chat</li><li>Un chien</li></ul><div class="actions"><button type="button" class="btn">Modifier</button><button type="button" class="btn">Copier</button><button type="button" class="btn">Supprimer</button></div></li></ol><div class="editor-wrap"><button type="button" class="btn">Ajouter une question</button><form class="editor" novalidate="" hidden=""><h3>Nouvelle question</h3><label for="q-text">Question</label><textarea id="q-text" rows="2" maxlength="200" required=""></textarea><label for="q-kind">Type</label><select id="q-kind"><option value="quiz">Quiz (une bonne réponse)</option><option value="poll">Sondage (pas de bonne réponse)</option></select><fieldset><legend>Réponses proposées</legend><div class="answer-rows"><div class="answer-row"><input type="radio" name="q-correct" aria-label="La réponse 1 est la bonne" checked=""><input type="text" aria-label="Réponse 1" maxlength="80" value=""><button type="button" class="btn" aria-label="Retirer la réponse 1" disabled="">✕</button></div><div class="answer-row"><input type="radio" name="q-correct" aria-label="La réponse 2 est la bonne"><input type="text" aria-label="Réponse 2" maxlength="80" value=""><button type="button" class="btn" aria-label="Retirer la réponse 2" disabled="">✕</button></div></div><button type="button" class="btn">Ajouter une réponse</button></fieldset><label class="check" for="q-shuffle"><input id="q-shuffle" type="checkbox"><span>Mélanger l'ordre des réponses, différemment pour chaque joueur</span></label><p class="warning" role="status"></p><p class="error" role="alert"></p><div class="actions"><button type="submit" class="btn primary">Ajouter la question</button><button type="button" class="btn">Annuler</button></div></form></div><button type="button" class="btn primary">Démarrer la partie</button><p><a href="#/print/ABC123/ttttttttttttttttttttttttttttttttttttttttttt">Imprimer les QR codes</a></p>"`);
+    expect(html()).toMatchInlineSnapshot(`"<h1>Rallye</h1><p class="game-code">Code de la partie : <strong>ABC123</strong></p><details class="owner-link"><summary>Ton lien d'organisateur (la seule clé de la partie)</summary><p class="hint">Seule clé de la partie : perdue, tu perds la main. Envoie-la-toi (mail, notes).</p><p><code>http://localhost:3000/#/admin/ABC123/ttttttttttttttttttttttttttttttttttttttttttt</code></p><div class="actions"><button type="button" class="btn">Copier le lien d'organisateur</button></div></details><p class="steps"><span class="">1 Questions</span> · <span class="is-current">2 Imprimer</span> · <span class="is-current">3 Démarrer</span> · <span class="">4 Dévoiler</span></p><p class="hint">Ajoute toutes tes questions avant de démarrer : après, on n'en ajoute plus, et une question ne se corrige que tant que personne n'a répondu.</p><div class="admin-cols"><div><h2>Questions (2)</h2><ol class="cards"><li class="card" data-question="q1abcd9z"><p><strong>Question 1 · Que voit-on ?</strong> <span class="badge">Quiz</span></p><ul><li>Un chat</li><li>Un chien ✓ (bonne réponse)</li></ul><div class="actions"><button type="button" class="btn">Modifier</button><span class="move" role="group" aria-label="Ordre de la question 1"><button type="button" class="btn" aria-label="Monter la question 1" data-move="up" disabled="">Monter</button><button type="button" class="btn" aria-label="Descendre la question 1" data-move="down">Descendre</button></span><details class="more"><summary>Autres actions</summary><div class="actions"><button type="button" class="btn">Copier</button><button type="button" class="btn">Supprimer</button></div></details></div></li><li class="card" data-question="q2abcd9z"><p><strong>Question 2 · Sondage ?</strong> <span class="badge">Sondage</span></p><ul><li>Un chat</li><li>Un chien</li></ul><div class="actions"><button type="button" class="btn">Modifier</button><span class="move" role="group" aria-label="Ordre de la question 2"><button type="button" class="btn" aria-label="Monter la question 2" data-move="up">Monter</button><button type="button" class="btn" aria-label="Descendre la question 2" data-move="down" disabled="">Descendre</button></span><details class="more"><summary>Autres actions</summary><div class="actions"><button type="button" class="btn">Copier</button><button type="button" class="btn">Supprimer</button></div></details></div></li></ol><div><div class="actions"><a class="btn" href="#/print/ABC123/ttttttttttttttttttttttttttttttttttttttttttt">Imprimer les QR codes</a><button type="button" class="btn primary">Démarrer la partie</button></div><p class="error" role="alert"></p></div></div><div><div class="editor-wrap"><button type="button" class="btn">Ajouter une question</button><form class="editor" novalidate="" hidden=""><h3>Nouvelle question</h3><label for="q-text">Question</label><textarea id="q-text" rows="2" maxlength="200" required=""></textarea><label for="q-kind">Type</label><select id="q-kind"><option value="quiz">Quiz (une bonne réponse)</option><option value="poll">Sondage (pas de bonne réponse)</option></select><fieldset><legend>Réponses proposées (coche la bonne)</legend><div class="answer-rows"><div class="answer-row"><label class="radio-hit"><input type="radio" name="q-correct" aria-label="La réponse 1 est la bonne" checked=""></label><input type="text" aria-label="Réponse 1" maxlength="80" value=""><button type="button" class="btn" aria-label="Retirer la réponse 1" disabled="">✕</button></div><div class="answer-row"><label class="radio-hit"><input type="radio" name="q-correct" aria-label="La réponse 2 est la bonne"></label><input type="text" aria-label="Réponse 2" maxlength="80" value=""><button type="button" class="btn" aria-label="Retirer la réponse 2" disabled="">✕</button></div></div><button type="button" class="btn">Ajouter une réponse</button></fieldset><details class="place-block"><summary>Où est l'objet ? (facultatif)</summary><label for="q-place">Jamais montré aux joueurs</label><input id="q-place" type="text" maxlength="60" placeholder="Ex. sous l'escalier"></details><label class="check" for="q-shuffle"><input id="q-shuffle" type="checkbox"><span>Mélanger l'ordre des réponses, différemment pour chaque joueur</span></label><p class="warning" role="status"></p><p class="hint" role="status"></p><p class="error" role="alert"></p><div class="actions"><button type="submit" class="btn">Ajouter la question</button><button type="button" class="btn" hidden="">Fermer</button></div></form></div></div></div><details class="link-block"><summary>Renommer la partie</summary><form class="inline-form"><label for="title">Titre de la partie</label><input id="title" type="text" maxlength="80" value="Rallye" required=""><button type="submit" class="btn">Renommer</button></form></details>"`);
     connection.emitView(adminView({ started: true, leaderboardOpen: true, questions: [adminQuestion({ counts: [1, 0], answered: 1 })], players: [{ name: "Léa", answered: 1 }], leaderboard: [{ name: "Léa", points: 1 }] }));
-    expect(html()).toMatchInlineSnapshot(`"<h1>Rallye</h1><section class="owner-link"><h2>Ton lien d'organisateur</h2><p class="hint">Garde cette adresse : c'est la seule clé de la partie. Qui la possède peut tout modifier.</p><p><code>http://localhost:3000/#/admin/ABC123/ttttttttttttttttttttttttttttttttttttttttttt</code></p><button type="button" class="btn">Copier le lien d'organisateur</button></section><div class="actions"><button type="button" class="btn">Tout dévoiler</button><span class="badge">Classement ouvert aux joueurs</span><a class="btn" href="#/print/ABC123/ttttttttttttttttttttttttttttttttttttttttttt">Imprimer les QR codes</a></div><details class="link-block"><summary>Lien et QR code de la partie</summary><div class="qr"></div><p><code>http://localhost:3000/#/p/ABC123</code></p><button type="button" class="btn">Copier le lien</button></details><h2>Questions</h2><ol class="cards"><li class="card"><h3>Que voit-on ?</h3><p><span class="badge">Quiz</span> <span class="badge">Réponses ouvertes</span> 1 réponse</p><ul class="results"><li class="result"><span class="result-label">Un chat</span><span class="result-bar" style="--w:100%" aria-hidden="true"></span><span class="result-count">1 (100 %)</span></li><li class="result is-correct"><span class="result-label">Un chien</span><span class="badge">✓ Bonne réponse</span><span class="result-bar" style="--w:0%" aria-hidden="true"></span><span class="result-count">0 (0 %)</span></li></ul><div class="actions"><button type="button" class="btn">Clore les réponses</button><button type="button" class="btn primary">Dévoiler</button></div><details class="link-block"><summary>Lien et QR code de la question</summary><div class="qr"></div><p><code>http://localhost:3000/#/q/ABC123/q1abcd9z</code></p><button type="button" class="btn">Copier le lien</button></details></li></ol><h2>Joueurs (1)</h2><ul class="plain-list"><li>Léa · 1 réponse <button type="button" class="btn">Exclure</button></li></ul><h2>Classement</h2><ol><li>Léa : 1</li></ol>"`);
+    expect(html()).toMatchInlineSnapshot(`"<h1>Rallye</h1><p class="game-code">Code de la partie : <strong>ABC123</strong> · 1 joueur</p><details class="owner-link"><summary>Ton lien d'organisateur (la seule clé de la partie)</summary><p class="hint">Seule clé de la partie : perdue, tu perds la main. Envoie-la-toi (mail, notes).</p><p><code>http://localhost:3000/#/admin/ABC123/ttttttttttttttttttttttttttttttttttttttttttt</code></p><div class="actions"><button type="button" class="btn">Copier le lien d'organisateur</button></div></details><p class="actions"><a class="btn" href="#/print/ABC123/ttttttttttttttttttttttttttttttttttttttttttt">Imprimer les QR codes</a></p><details class="link-block"><summary>Inviter des joueurs (lien et QR code)</summary><div class="qr"></div><p><code>http://localhost:3000/#/p/ABC123</code></p><button type="button" class="btn">Copier le lien</button></details><div class="admin-cols"><div><h2>Questions</h2><div class="editor-wrap"><button type="button" class="btn" hidden="">Ajouter une question</button><form class="editor" novalidate="" hidden=""><h3>Nouvelle question</h3><label for="q-text">Question</label><textarea id="q-text" rows="2" maxlength="200" required=""></textarea><label for="q-kind">Type</label><select id="q-kind"><option value="quiz">Quiz (une bonne réponse)</option><option value="poll">Sondage (pas de bonne réponse)</option></select><fieldset><legend>Réponses proposées (coche la bonne)</legend><div class="answer-rows"><div class="answer-row"><label class="radio-hit"><input type="radio" name="q-correct" aria-label="La réponse 1 est la bonne" checked=""></label><input type="text" aria-label="Réponse 1" maxlength="80" value=""><button type="button" class="btn" aria-label="Retirer la réponse 1" disabled="">✕</button></div><div class="answer-row"><label class="radio-hit"><input type="radio" name="q-correct" aria-label="La réponse 2 est la bonne"></label><input type="text" aria-label="Réponse 2" maxlength="80" value=""><button type="button" class="btn" aria-label="Retirer la réponse 2" disabled="">✕</button></div></div><button type="button" class="btn">Ajouter une réponse</button></fieldset><details class="place-block"><summary>Où est l'objet ? (facultatif)</summary><label for="q-place">Jamais montré aux joueurs</label><input id="q-place" type="text" maxlength="60" placeholder="Ex. sous l'escalier"></details><label class="check" for="q-shuffle"><input id="q-shuffle" type="checkbox"><span>Mélanger l'ordre des réponses, différemment pour chaque joueur</span></label><p class="warning" role="status"></p><p class="hint" role="status"></p><p class="error" role="alert"></p><div class="actions"><button type="submit" class="btn">Ajouter la question</button><button type="button" class="btn" hidden="">Fermer</button></div></form></div><p class="hint">Fermer les réponses : plus personne ne peut répondre. Dévoiler : les joueurs voient le résultat, et les réponses se ferment.</p><ol class="cards"><li class="card" data-question="q1abcd9z"><h3>Question 1 · Que voit-on ?</h3><p><span class="badge">Quiz</span> <span class="badge">Réponses ouvertes</span> <span class="badge">Prochaine à dévoiler</span> 1/1 réponses</p><details class="more"><summary>Autres actions</summary><div class="actions"><button type="button" class="btn">Fermer les réponses</button></div></details><details class="link-block"><summary>Résultats et QR code</summary><ul class="results has-correct"><li class="result"><span class="result-label">Un chat</span><span class="result-track" aria-hidden="true"><span class="result-bar" style="--w:100%"></span></span><span class="result-count">1 (100 %)</span></li><li class="result is-correct"><span class="result-label">Un chien</span><span class="result-tags"><span class="badge">✓ Bonne réponse</span></span><span class="result-track" aria-hidden="true"><span class="result-bar" style="--w:0%"></span></span><span class="result-count">0 (0 %)</span></li></ul><div class="qr"></div><p><code>http://localhost:3000/#/q/ABC123/q1abcd9z</code></p><button type="button" class="btn">Copier le lien</button></details></li></ol></div><div><h2>Joueurs (1)</h2><p class="hint">« Effacer ses réponses » retire ses réponses aux questions encore cachées : il peut répondre de nouveau à celles qui sont ouvertes.</p><ul class="plain-list players"><li><span>Léa · 1 réponse</span><span class="actions"><button type="button" class="btn" aria-label="Effacer ses réponses (pour Léa)">Effacer ses réponses</button><button type="button" class="btn" aria-label="Exclure (Léa)">Exclure</button></span></li></ul><h2>Classement</h2><p class="hint">Un point par bonne réponse à un quiz dévoilé ; les sondages ne comptent pas. Seuls les joueurs qui ont répondu y figurent.</p><p class="hint">Les points arrivent avec le premier quiz dévoilé.</p><h2>Fin de soirée</h2><div><p class="hint">Ces actions ne se défont pas.</p><div class="actions"><button type="button" class="btn">Tout dévoiler</button><span class="badge">Classement ouvert aux joueurs</span></div></div></div></div><div class="next-bar"><p class="next-info">1 joueur sur 1 a répondu.</p><button type="button" class="btn primary">Dévoiler la question 1</button></div>"`);
     connection.emitView(adminView({ started: true }));
-    expect(html()).toMatchInlineSnapshot(`"<h1>Rallye</h1><section class="owner-link"><h2>Ton lien d'organisateur</h2><p class="hint">Garde cette adresse : c'est la seule clé de la partie. Qui la possède peut tout modifier.</p><p><code>http://localhost:3000/#/admin/ABC123/ttttttttttttttttttttttttttttttttttttttttttt</code></p><button type="button" class="btn">Copier le lien d'organisateur</button></section><div class="actions"><button type="button" class="btn">Tout dévoiler</button><button type="button" class="btn">Ouvrir le classement</button><a class="btn" href="#/print/ABC123/ttttttttttttttttttttttttttttttttttttttttttt">Imprimer les QR codes</a></div><details class="link-block"><summary>Lien et QR code de la partie</summary><div class="qr"></div><p><code>http://localhost:3000/#/p/ABC123</code></p><button type="button" class="btn">Copier le lien</button></details><h2>Questions</h2><ol class="cards"></ol><h2>Joueurs (0)</h2><p class="hint">Personne n'a encore rejoint la partie.</p><h2>Classement</h2><p class="hint">Aucun joueur pour l'instant.</p>"`);
+    expect(html()).toMatchInlineSnapshot(`"<h1>Rallye</h1><p class="game-code">Code de la partie : <strong>ABC123</strong> · aucun joueur</p><details class="owner-link"><summary>Ton lien d'organisateur (la seule clé de la partie)</summary><p class="hint">Seule clé de la partie : perdue, tu perds la main. Envoie-la-toi (mail, notes).</p><p><code>http://localhost:3000/#/admin/ABC123/ttttttttttttttttttttttttttttttttttttttttttt</code></p><div class="actions"><button type="button" class="btn">Copier le lien d'organisateur</button></div></details><p class="actions"><a class="btn" href="#/print/ABC123/ttttttttttttttttttttttttttttttttttttttttttt">Imprimer les QR codes</a></p><details class="link-block"><summary>Inviter des joueurs (lien et QR code)</summary><div class="qr"></div><p><code>http://localhost:3000/#/p/ABC123</code></p><button type="button" class="btn">Copier le lien</button></details><div class="admin-cols"><div><h2>Questions</h2><div class="editor-wrap"><button type="button" class="btn" hidden="">Ajouter une question</button><form class="editor" novalidate="" hidden=""><h3>Nouvelle question</h3><label for="q-text">Question</label><textarea id="q-text" rows="2" maxlength="200" required=""></textarea><label for="q-kind">Type</label><select id="q-kind"><option value="quiz">Quiz (une bonne réponse)</option><option value="poll">Sondage (pas de bonne réponse)</option></select><fieldset><legend>Réponses proposées (coche la bonne)</legend><div class="answer-rows"><div class="answer-row"><label class="radio-hit"><input type="radio" name="q-correct" aria-label="La réponse 1 est la bonne" checked=""></label><input type="text" aria-label="Réponse 1" maxlength="80" value=""><button type="button" class="btn" aria-label="Retirer la réponse 1" disabled="">✕</button></div><div class="answer-row"><label class="radio-hit"><input type="radio" name="q-correct" aria-label="La réponse 2 est la bonne"></label><input type="text" aria-label="Réponse 2" maxlength="80" value=""><button type="button" class="btn" aria-label="Retirer la réponse 2" disabled="">✕</button></div></div><button type="button" class="btn">Ajouter une réponse</button></fieldset><details class="place-block"><summary>Où est l'objet ? (facultatif)</summary><label for="q-place">Jamais montré aux joueurs</label><input id="q-place" type="text" maxlength="60" placeholder="Ex. sous l'escalier"></details><label class="check" for="q-shuffle"><input id="q-shuffle" type="checkbox"><span>Mélanger l'ordre des réponses, différemment pour chaque joueur</span></label><p class="warning" role="status"></p><p class="hint" role="status"></p><p class="error" role="alert"></p><div class="actions"><button type="submit" class="btn">Ajouter la question</button><button type="button" class="btn" hidden="">Fermer</button></div></form></div><p class="hint">Fermer les réponses : plus personne ne peut répondre. Dévoiler : les joueurs voient le résultat, et les réponses se ferment.</p><ol class="cards"></ol></div><div><h2>Joueurs (0)</h2><p class="hint">Personne n'a encore rejoint la partie.</p><h2>Classement</h2><p class="hint">Un point par bonne réponse à un quiz dévoilé ; les sondages ne comptent pas. Seuls les joueurs qui ont répondu y figurent.</p><p class="hint">Les points arrivent avec le premier quiz dévoilé.</p><h2>Fin de soirée</h2><div><p class="hint">Ces actions ne se défont pas.</p><div class="actions"><button type="button" class="btn">Ouvrir le classement</button></div></div></div></div>"`);
   });
 });
 
@@ -298,7 +363,7 @@ describe("pages d'erreur et lien d'organisateur", () => {
     connection.emitGone();
     expect(body().innerHTML).toMatchInlineSnapshot(`"<h1>Partie introuvable</h1><p>Elle a peut-être été supprimée (les parties disparaissent 30 jours après leur dernière activité).</p><a href="#/">Retour à l'accueil</a>"`);
     connection.emitView(adminView());
-    expect(root.innerHTML.replace(/profile-name-\d+/g, "N")).toMatchInlineSnapshot(`"<div class="page-body"><h1>Rallye</h1><section class="owner-link"><h2>Ton lien d'organisateur</h2><p class="hint">Garde cette adresse : c'est la seule clé de la partie. Qui la possède peut tout modifier.</p><p><code>http://localhost:3000/#/admin/ABC123/ttttttttttttttttttttttttttttttttttttttttttt</code></p><button type="button" class="btn">Copier le lien d'organisateur</button></section><form class="inline-form"><label for="title">Titre de la partie</label><input id="title" type="text" maxlength="80" value="Rallye" required=""><button type="submit" class="btn">Renommer</button></form><p class="hint">Une fois la partie démarrée, les questions ne se modifient plus.</p><h2>Questions (0)</h2><ol class="cards"></ol><div class="editor-wrap"><button type="button" class="btn" hidden="">Ajouter une question</button><form class="editor" novalidate=""><h3>Nouvelle question</h3><label for="q-text">Question</label><textarea id="q-text" rows="2" maxlength="200" required=""></textarea><label for="q-kind">Type</label><select id="q-kind"><option value="quiz">Quiz (une bonne réponse)</option><option value="poll">Sondage (pas de bonne réponse)</option></select><fieldset><legend>Réponses proposées</legend><div class="answer-rows"><div class="answer-row"><input type="radio" name="q-correct" aria-label="La réponse 1 est la bonne" checked=""><input type="text" aria-label="Réponse 1" maxlength="80" value=""><button type="button" class="btn" aria-label="Retirer la réponse 1" disabled="">✕</button></div><div class="answer-row"><input type="radio" name="q-correct" aria-label="La réponse 2 est la bonne"><input type="text" aria-label="Réponse 2" maxlength="80" value=""><button type="button" class="btn" aria-label="Retirer la réponse 2" disabled="">✕</button></div></div><button type="button" class="btn">Ajouter une réponse</button></fieldset><label class="check" for="q-shuffle"><input id="q-shuffle" type="checkbox"><span>Mélanger l'ordre des réponses, différemment pour chaque joueur</span></label><p class="warning" role="status"></p><p class="error" role="alert"></p><div class="actions"><button type="submit" class="btn primary">Ajouter la question</button><button type="button" class="btn">Annuler</button></div></form></div><p class="hint">Ajoute au moins une question pour pouvoir démarrer.</p><p><a href="#/print/ABC123/ttttttttttttttttttttttttttttttttttttttttttt">Imprimer les QR codes</a></p></div><p class="error" role="alert"></p><p class="hint" role="status"></p>"`);
+    expect(root.innerHTML.replace(/profile-name-\d+/g, "N")).toMatchInlineSnapshot(`"<div class="page-body"><h1>Rallye</h1><p class="game-code">Code de la partie : <strong>ABC123</strong></p><details class="owner-link" open=""><summary>Ton lien d'organisateur (la seule clé de la partie)</summary><p class="hint">Seule clé de la partie : perdue, tu perds la main. Envoie-la-toi (mail, notes).</p><p><code>http://localhost:3000/#/admin/ABC123/ttttttttttttttttttttttttttttttttttttttttttt</code></p><div class="actions"><button type="button" class="btn">Copier le lien d'organisateur</button></div></details><p class="steps"><span class="is-current">1 Questions</span> · <span class="">2 Imprimer</span> · <span class="">3 Démarrer</span> · <span class="">4 Dévoiler</span></p><p class="hint">Ajoute toutes tes questions avant de démarrer : après, on n'en ajoute plus, et une question ne se corrige que tant que personne n'a répondu.</p><div class=""><div><div class="editor-wrap"><button type="button" class="btn" hidden="">Ajouter une question</button><form class="editor" novalidate=""><h3>Nouvelle question</h3><label for="q-text">Question</label><textarea id="q-text" rows="2" maxlength="200" required=""></textarea><label for="q-kind">Type</label><select id="q-kind"><option value="quiz">Quiz (une bonne réponse)</option><option value="poll">Sondage (pas de bonne réponse)</option></select><fieldset><legend>Réponses proposées (coche la bonne)</legend><div class="answer-rows"><div class="answer-row"><label class="radio-hit"><input type="radio" name="q-correct" aria-label="La réponse 1 est la bonne" checked=""></label><input type="text" aria-label="Réponse 1" maxlength="80" value=""><button type="button" class="btn" aria-label="Retirer la réponse 1" disabled="">✕</button></div><div class="answer-row"><label class="radio-hit"><input type="radio" name="q-correct" aria-label="La réponse 2 est la bonne"></label><input type="text" aria-label="Réponse 2" maxlength="80" value=""><button type="button" class="btn" aria-label="Retirer la réponse 2" disabled="">✕</button></div></div><button type="button" class="btn">Ajouter une réponse</button></fieldset><details class="place-block"><summary>Où est l'objet ? (facultatif)</summary><label for="q-place">Jamais montré aux joueurs</label><input id="q-place" type="text" maxlength="60" placeholder="Ex. sous l'escalier"></details><label class="check" for="q-shuffle"><input id="q-shuffle" type="checkbox"><span>Mélanger l'ordre des réponses, différemment pour chaque joueur</span></label><p class="warning" role="status"></p><p class="hint" role="status"></p><p class="error" role="alert"></p><div class="actions"><button type="submit" class="btn primary">Ajouter la question</button><button type="button" class="btn" hidden="">Fermer</button></div></form></div></div></div><p class="hint">Ajoute au moins une question pour pouvoir démarrer.</p><details class="link-block"><summary>Renommer la partie</summary><form class="inline-form"><label for="title">Titre de la partie</label><input id="title" type="text" maxlength="80" value="Rallye" required=""><button type="submit" class="btn">Renommer</button></form></details></div><p class="error" role="alert"></p><p class="hint" role="status"></p>"`);
   });
 
   it("copie le lien d'organisateur complet", async () => {
@@ -314,13 +379,145 @@ describe("pages d'erreur et lien d'organisateur", () => {
 });
 
 describe("lien d'organisateur", () => {
-  it("reste visible en partie démarrée, sous le titre, et se copie", () => {
+  it("se replie en partie démarrée, sous le code de la partie, et se copie", () => {
     mount();
     connection.emitView(adminView({ started: true, questions: [adminQuestion()] }));
     const owner = body().querySelector(".owner-link")!;
-    expect(body().children[1]).toBe(owner);
+    expect(owner.tagName).toBe("DETAILS");
+    expect(owner.querySelector("summary")!.textContent).toBe("Ton lien d'organisateur (la seule clé de la partie)");
+    expect(body().children[2]).toBe(owner);
     expect(owner.querySelector("code")!.textContent).toContain(`#/admin/ABC123/${TOKEN}`);
     expect(button("Copier le lien d'organisateur")).toBeDefined();
+  });
+
+  it("donne le code de la partie, en brouillon comme en partie", () => {
+    mount();
+    connection.emitView(adminView());
+    expect(body().querySelector(".game-code")!.textContent).toBe("Code de la partie : ABC123");
+    connection.emitView(adminView({ started: true }));
+    expect(body().querySelector(".game-code")!.textContent).toBe("Code de la partie : ABC123 · aucun joueur");
+    connection.emitView(adminView({ started: true, players: [{ name: "Léa", answered: 0 }, { name: "Tom", answered: 0 }] }));
+    expect(body().querySelector(".game-code")!.textContent).toBe("Code de la partie : ABC123 · 2 joueurs");
+  });
+
+  it("dit « Copié ✓ » sur le bouton, puis le remet", async () => {
+    vi.useFakeTimers();
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: vi.fn().mockResolvedValue(undefined) }, configurable: true });
+    mount();
+    connection.emitView(adminView());
+    const copy = button("Copier le lien d'organisateur")!;
+    copy.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(copy.textContent).toBe("Copié ✓");
+    await vi.advanceTimersByTimeAsync(COPIED_MS);
+    expect(copy.textContent).toBe("Copier le lien d'organisateur");
+    vi.useRealTimers();
+  });
+
+  it("laisse le bouton tel quel quand la copie échoue", async () => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: vi.fn().mockRejectedValue(new Error("non")) }, configurable: true });
+    mount();
+    connection.emitView(adminView());
+    const copy = button("Copier le lien d'organisateur")!;
+    copy.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(copy.textContent).toBe("Copier le lien d'organisateur");
+    expect(document.getElementById("status")!.textContent).toContain("Copie impossible");
+  });
+
+  it("propose le partage seulement si le téléphone sait le faire", () => {
+    Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+    mount();
+    connection.emitView(adminView());
+    expect(button("Partager")).toBeUndefined();
+    const share = vi.fn().mockRejectedValue(new Error("annulé"));
+    Object.defineProperty(navigator, "share", { value: share, configurable: true });
+    connection.emitView(adminView({ title: "Autre" }));
+    button("Partager")!.click();
+    expect(share).toHaveBeenCalledExactlyOnceWith({ title: "Lien d'organisateur DevineQuoi", url: `${location.origin}${location.pathname}#/admin/ABC123/${TOKEN}` });
+    Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+  });
+});
+
+describe("lien d'organisateur ouvert à la première arrivée", () => {
+  const owner = () => body().querySelector<HTMLDetailsElement>("details.owner-link")!;
+
+  it("s'ouvre tant qu'on ne l'a pas mis de côté", () => {
+    mount();
+    connection.emitView(adminView());
+    expect(owner().open).toBe(true);
+  });
+
+  it("est replié dès qu'il y a une question, ou quand la partie est démarrée", () => {
+    mount();
+    connection.emitView(adminView({ questions: [adminQuestion()] }));
+    expect(owner().open).toBe(false);
+    connection.emitView(adminView({ started: true, questions: [adminQuestion()] }));
+    expect(owner().open).toBe(false);
+  });
+
+  it("reste replié une fois copié", async () => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: vi.fn().mockResolvedValue(undefined) }, configurable: true });
+    mount();
+    connection.emitView(adminView());
+    button("Copier le lien d'organisateur").click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(ownerKeySaved("ABC123")).toBe(true);
+    connection.emitView(adminView({ title: "Autre" }));
+    expect(owner().open).toBe(false);
+  });
+
+  it("copie aussi un lien de question, sans toucher au lien d'organisateur", async () => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: vi.fn().mockResolvedValue(undefined) }, configurable: true });
+    mount();
+    connection.emitView(adminView({ started: true, questions: [adminQuestion()] }));
+    const copy = Array.from(body().querySelectorAll<HTMLButtonElement>("details.link-block button")).find((b) => b.textContent === "Copier le lien")!;
+    copy.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(copy.textContent).toBe("Copié ✓");
+    expect(ownerKeySaved("ABC123")).toBe(false);
+  });
+
+  it("reste replié une fois partagé", () => {
+    Object.defineProperty(navigator, "share", { value: vi.fn().mockResolvedValue(undefined), configurable: true });
+    mount();
+    connection.emitView(adminView());
+    button("Partager").click();
+    expect(ownerKeySaved("ABC123")).toBe(true);
+    Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+  });
+
+  it("reste replié une fois refermé à la main, mais pas quand il s'ouvre", () => {
+    mount();
+    connection.emitView(adminView());
+    owner().dispatchEvent(new Event("toggle"));
+    expect(ownerKeySaved("ABC123")).toBe(false);
+    owner().open = false;
+    owner().dispatchEvent(new Event("toggle"));
+    expect(ownerKeySaved("ABC123")).toBe(true);
+  });
+});
+
+describe("préparation et déroulement", () => {
+  it("rappelle l'ordre des étapes et propose d'imprimer avec le démarrage", () => {
+    mount();
+    connection.emitView(adminView({ questions: [adminQuestion()] }));
+    expect(texts("p.steps")).toEqual(["1 Questions · 2 Imprimer · 3 Démarrer · 4 Dévoiler"]);
+    expect(texts("p.steps .is-current")).toEqual(["2 Imprimer", "3 Démarrer"]);
+    expect(texts(".hint")).toContain("Ajoute toutes tes questions avant de démarrer : après, on n'en ajoute plus, et une question ne se corrige que tant que personne n'a répondu.");
+    const actions = button("Démarrer la partie").parentElement!;
+    expect(Array.from(actions.children).map((child) => child.textContent)).toEqual(["Imprimer les QR codes", "Démarrer la partie"]);
+    connection.emitView(adminView());
+    expect(texts("p.steps .is-current")).toEqual(["1 Questions"]);
+  });
+
+  it("garde la répartition et le QR code derrière « Résultats et QR code »", () => {
+    mount();
+    connection.emitView(adminView({ started: true, questions: [adminQuestion({ counts: [1, 0], answered: 1 })] }));
+    const details = body().querySelector("ol.cards details.link-block")!;
+    expect(details.querySelector("summary")!.textContent).toBe("Résultats et QR code");
+    expect(details.querySelectorAll(".results li")).toHaveLength(2);
+    expect(details.querySelector(".qr")).not.toBeNull();
   });
 });
 
@@ -333,7 +530,7 @@ describe("copier une question", () => {
     button("Copier").click();
     expect(connection.send).toHaveBeenCalledExactlyOnceWith({
       type: "addQuestion",
-      question: { id: expect.stringMatching(/^[a-z0-9]{8}$/), text: "Sondage ?", kind: "poll", answers: ["A", "B", "C"], correct: null, shuffle: true },
+      question: { id: expect.stringMatching(/^[a-z0-9]{8}$/), text: "Sondage ?", kind: "poll", answers: ["A", "B", "C"], correct: null, shuffle: true, place: "" },
     });
     expect(sentQuestion().id).not.toBe("q1abcd9z");
   });
@@ -384,7 +581,7 @@ describe("question non enregistrée", () => {
     typeQuestion();
     confirm("Démarrer la partie", "Confirmer : démarrer");
     expect(connection.send).not.toHaveBeenCalled();
-    expect(root.querySelector(":scope > .error")!.textContent).toBe("Une question n'est pas enregistrée : enregistre-la ou annule-la avant de démarrer.");
+    expect(body().querySelector(".error")!.textContent).toBe("Une question n'est pas enregistrée : enregistre-la ou annule-la avant de démarrer.");
   });
 
   it("démarre normalement une fois la saisie annulée, et efface le message", () => {
@@ -414,3 +611,217 @@ describe("question non enregistrée", () => {
     expect(leave()).toBe(false);
   });
 });
+
+describe("corriger, déplacer, rouvrir", () => {
+  const draftWith = (...questions: ReturnType<typeof adminQuestion>[]) => adminView({ questions });
+  const started = (over = {}) =>
+    adminView({
+      started: true,
+      questions: [adminQuestion({ counts: [1, 2], answered: 3 }), adminQuestion({ id: "q2abcd9z", text: "Fermée", closed: true, counts: [0, 1], answered: 1 }), adminQuestion({ id: "q3abcd9z", text: "Finie", closed: true, revealed: true, counts: [0, 0], answered: 0 })],
+      players: [{ name: "Léa", answered: 2 }, { name: "Tom", answered: 1 }],
+      leaderboard: [{ name: "Léa", points: 2 }, { name: "Tom", points: 0 }],
+      ...over,
+    });
+
+  it("monte et descend les questions d'un brouillon, sans sortir de la liste", () => {
+    mount();
+    connection.emitView(draftWith(adminQuestion({ id: "q1abcd9z", place: "Sous l'escalier" }), adminQuestion({ id: "q2abcd9z" })));
+    const moves = Array.from(body().querySelectorAll<HTMLButtonElement>("ol.cards button[aria-label*='la question']"));
+    expect(moves.map((b) => [b.textContent, b.disabled])).toEqual([["Monter", true], ["Descendre", false], ["Monter", false], ["Descendre", true]]);
+    moves[3 - 2].click();
+    moves[2].click();
+    expect(connection.send.mock.calls.map(([msg]) => msg)).toEqual([
+      { type: "moveQuestion", id: "q1abcd9z", direction: "down" },
+      { type: "moveQuestion", id: "q2abcd9z", direction: "up" },
+    ]);
+    expect(texts("ol.cards .hint")).toEqual(["Objet : Sous l'escalier"]);
+  });
+
+  it("garde « Démarrer » sous la liste, avant l'éditeur, avec son message d'erreur", () => {
+    mount();
+    connection.emitView(draftWith(adminQuestion()));
+    const start = button("Démarrer la partie");
+    const editor = body().querySelector(".editor-wrap")!;
+    expect(start.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("propose de corriger une question sans réponse après démarrage, pas les autres", () => {
+    mount();
+    connection.emitView(adminView({ started: true, questions: [adminQuestion(), adminQuestion({ id: "q2abcd9z", answered: 2 }), adminQuestion({ id: "q3abcd9z", revealed: true, closed: true })], players: [{ name: "Léa", answered: 1 }] }));
+    expect(Array.from(body().querySelectorAll("ol.cards > li")).map((card) => Array.from(card.querySelectorAll("details.more button")).some((b) => b.textContent === "Corriger"))).toEqual([true, false, false]);
+    expect(body().querySelector("form.editor")!.hasAttribute("hidden")).toBe(true);
+    button("Corriger").click();
+    expect(body().querySelector("form.editor")!.hasAttribute("hidden")).toBe(false);
+    expect(body().querySelector("form.editor h3")!.textContent).toBe("Modifier : Que voit-on\u202f?");
+    expect(body().querySelector<HTMLButtonElement>(".editor-wrap > button")!.hidden).toBe(true);
+  });
+
+  it("efface les réponses d'un joueur après confirmation, seulement s'il en a donné", () => {
+    mount();
+    connection.emitView(started());
+    confirm("Effacer ses réponses", "Confirmer : effacer pour Léa");
+    expect(connection.send).toHaveBeenCalledExactlyOnceWith({ type: "clearAnswers", name: "Léa" });
+    connection.emitView(started({ players: [{ name: "Zoé", answered: 0 }] }));
+    expect(button("Effacer ses réponses")).toBeUndefined();
+  });
+
+  it("ne compte pas des réponses sans joueur : plutôt rien que « 0/0 réponses »", () => {
+    mount();
+    connection.emitView(started({ players: [] }));
+    expect(texts("ol.cards > li > p:first-of-type")[0]).toBe("Quiz Réponses ouvertes Prochaine à dévoiler");
+    connection.emitView(started({ players: [], questions: [adminQuestion({ place: "Au salon" })] }));
+    expect(texts("ol.cards .hint")).toEqual(["Objet : Au salon"]);
+  });
+
+  it("garde une vue reçue pendant l'armement d'un bouton, et l'affiche quand il retombe", () => {
+    vi.useFakeTimers();
+    mount();
+    connection.emitView(started());
+    const card = body().querySelectorAll("ol.cards > li")[1];
+    Array.from(card.querySelectorAll("button")).find((b) => b.textContent === "Dévoiler")!.click();
+    expect(button("Confirmer : dévoiler la question 2")).toBeDefined();
+    connection.emitView(started({ title: "Autre titre" }));
+    expect(body().querySelector("h1")!.textContent).not.toBe("Autre titre");
+    expect(button("Confirmer : dévoiler la question 2")).toBeDefined();
+    connection.emitView(started({ title: "Titre plus récent" }));
+    vi.advanceTimersByTime(CONFIRM_DELAY_MS + 100);
+    expect(body().querySelector("h1")!.textContent).toBe("Titre plus récent");
+    expect(button("Confirmer : dévoiler la question 2")).toBeUndefined();
+    vi.useRealTimers();
+  });
+
+  it("affiche tout de suite la vue quand plus rien n'est armé, et garde les blocs dépliés", () => {
+    mount();
+    connection.emitView(started());
+    body().querySelectorAll<HTMLDetailsElement>("ol.cards details")[1].open = true;
+    const states = () => Array.from(body().querySelectorAll<HTMLDetailsElement>("ol.cards details")).map((d) => d.open);
+    const before = states();
+    connection.emitView(started({ title: "Nouveau" }));
+    expect(body().querySelector("h1")!.textContent).toBe("Nouveau");
+    expect(states()).toEqual(before);
+    expect(states()[1]).toBe(true);
+  });
+
+  it("oublie la vue gardée au nettoyage", () => {
+    vi.useFakeTimers();
+    const stop = mount();
+    connection.emitView(started());
+    body().querySelector<HTMLButtonElement>("ol.cards button")!.click();
+    body().querySelectorAll<HTMLButtonElement>("ol.cards button")[1].click();
+    connection.emitView(started({ title: "Jamais montré" }));
+    stop();
+    vi.advanceTimersByTime(CONFIRM_DELAY_MS + 100);
+    expect(body().querySelector("h1")!.textContent).not.toBe("Jamais montré");
+    vi.useRealTimers();
+  });
+});
+
+describe("8e passe : correction, ordre, classement", () => {
+  const started = (over = {}) =>
+    adminView({
+      started: true,
+      questions: [adminQuestion(), adminQuestion({ id: "q2abcd9z", text: "Deux" })],
+      players: [{ name: "Léa", answered: 0 }],
+      ...over,
+    });
+
+  it("ramène le regard à la carte après une correction enregistrée ou abandonnée", () => {
+    mount();
+    connection.emitView(started());
+    const scroll = vi.mocked(Element.prototype.scrollIntoView);
+    scroll.mockClear();
+    button("Corriger").click();
+    button("Annuler").click();
+    expect(scroll).toHaveBeenCalledOnce();
+    expect(scroll.mock.contexts[0]).toBe(body().querySelector('[data-question="q1abcd9z"]'));
+    scroll.mockClear();
+    button("Corriger").click();
+    body().querySelector("form.editor")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(scroll).toHaveBeenCalledOnce();
+    connection.emitView(started({ title: "Après" }));
+    expect(scroll).toHaveBeenCalledTimes(2);
+    connection.emitView(started({ title: "Encore" }));
+    expect(scroll).toHaveBeenCalledTimes(2);
+  });
+
+  it("garde « Dévoiler » pour les questions hors ordre ; la prochaine passe par la barre du bas", () => {
+    mount();
+    connection.emitView(started());
+    const cards = body().querySelectorAll("ol.cards > li");
+    expect(Array.from(cards[0].querySelectorAll(":scope > p:first-of-type .badge")).map((badge) => badge.textContent)).toEqual(["Quiz", "Réponses ouvertes", "Prochaine à dévoiler"]);
+    expect(Array.from(cards[0].querySelectorAll("button")).map((b) => b.textContent)).not.toContain("Dévoiler");
+    expect(Array.from(cards[1].querySelectorAll("button")).map((b) => b.textContent)).toContain("Dévoiler");
+  });
+
+  it("garde le classement muet tant qu'aucun quiz n'est dévoilé", () => {
+    mount();
+    connection.emitView(started({ leaderboard: [{ name: "Léa", points: 0 }] }));
+    expect(texts("ul.ranking")).toEqual([]);
+    expect(texts(".hint")).toContain("Les points arrivent avec le premier quiz dévoilé.");
+    connection.emitView(started({ questions: [adminQuestion({ revealed: true, closed: true })], leaderboard: [{ name: "Léa", points: 1 }] }));
+    expect(texts("ul.ranking > li")).toEqual(["1er · Léa : 1"]);
+    connection.emitView(started({ questions: [adminQuestion({ kind: "poll", revealed: true, closed: true })], leaderboard: [] }));
+    expect(texts(".hint")).toContain("Les points arrivent avec le premier quiz dévoilé.");
+  });
+
+  it("rend le focus au geste Monter / Descendre après le déplacement", () => {
+    mount();
+    const draft = (...ids: string[]) => adminView({ questions: ids.map((id) => adminQuestion({ id })) });
+    connection.emitView(draft("q1abcd9z", "q2abcd9z", "q3abcd9z"));
+    const move = (id: string, direction: string) => body().querySelector<HTMLButtonElement>(`[data-question="${id}"] [data-move="${direction}"]`)!;
+    move("q1abcd9z", "down").click();
+    connection.emitView(draft("q2abcd9z", "q1abcd9z", "q3abcd9z"));
+    expect(document.activeElement).toBe(move("q1abcd9z", "down"));
+    move("q1abcd9z", "down").click();
+    connection.emitView(draft("q2abcd9z", "q3abcd9z", "q1abcd9z"));
+    // Arrivée en bas : « Descendre » est désactivé, le focus passe à l'autre geste.
+    expect(document.activeElement).toBe(move("q1abcd9z", "up"));
+  });
+
+  it("garde le focus sur la page quand plus aucun geste de déplacement n'est possible", () => {
+    mount();
+    connection.emitView(adminView({ questions: [adminQuestion({ id: "q1abcd9z" })] }));
+    body().querySelector<HTMLButtonElement>('[data-move="up"]')!.removeAttribute("disabled");
+    body().querySelector<HTMLButtonElement>('[data-move="up"]')!.click();
+    connection.emitView(adminView({ questions: [adminQuestion({ id: "q1abcd9z" })] }));
+    expect(body().contains(document.activeElement) && document.activeElement !== document.body).toBe(false);
+  });
+});
+
+describe("9e passe : cartes et joueurs", () => {
+  it("replie Copier et Supprimer derrière « Autres actions » en brouillon", () => {
+    mount();
+    connection.emitView(adminView({ questions: [adminQuestion()] }));
+    const card = body().querySelector("ol.cards > li")!;
+    expect(Array.from(card.querySelectorAll(":scope > .actions > button")).map((b) => b.textContent)).toEqual(["Modifier"]);
+    expect(card.querySelector("details.more > summary")!.textContent).toBe("Autres actions");
+    expect(Array.from(card.querySelectorAll("details.more button")).map((b) => b.textContent)).toEqual(["Copier", "Supprimer"]);
+  });
+
+  it("n'offre plus d'effacer les réponses quand tout est dévoilé", () => {
+    mount();
+    const view = (revealed: boolean) =>
+      adminView({ started: true, questions: [adminQuestion({ revealed, closed: revealed })], players: [{ name: "Léa", answered: 1 }] });
+    connection.emitView(view(false));
+    expect(button("Effacer ses réponses")).toBeDefined();
+    connection.emitView(view(true));
+    expect(button("Effacer ses réponses")).toBeUndefined();
+    expect(button("Exclure")).toBeDefined();
+    expect(texts(".hint").some((hint) => hint!.includes("Effacer ses réponses"))).toBe(false);
+  });
+});
+
+describe("10e passe : barre du bas", () => {
+  it("dit dans la barre combien de joueurs ont répondu à la prochaine question", () => {
+    mount();
+    const view = (answered: number, players: number) =>
+      adminView({ started: true, questions: [adminQuestion({ answered })], players: Array.from({ length: players }, (_, i) => ({ name: `J${i}`, answered: 0 })) });
+    connection.emitView(view(0, 0));
+    expect(body().querySelector(".next-info")!.textContent).toBe("Aucun joueur pour l'instant.");
+    connection.emitView(view(1, 3));
+    expect(body().querySelector(".next-info")!.textContent).toBe("1 joueur sur 3 a répondu.");
+    connection.emitView(view(2, 3));
+    expect(body().querySelector(".next-info")!.textContent).toBe("2 joueurs sur 3 ont répondu.");
+  });
+});
+

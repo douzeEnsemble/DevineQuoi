@@ -1,12 +1,16 @@
 import type { AdminQuestion, AdminView, PlayerView } from "../../shared/types";
-import { confirmButton } from "../components/confirmButton";
+import { CONFIRM_DELAY_MS, confirmButton } from "../components/confirmButton";
 import { qrBlock } from "../components/qrBlock";
 import { questionEditor } from "../components/questionEditor";
 import { resultList } from "../components/results";
 import { announce, h, replaceChildren } from "../lib/dom";
+import type { Child } from "../lib/dom";
 import { errorText } from "../lib/errors";
 import { rememberOwned } from "../lib/games";
+import { markOwnerKeySaved, ownerKeySaved } from "../lib/memo";
+import { ordinal, ranked } from "../lib/rank";
 import { questionId } from "../lib/id";
+import { fr } from "../lib/typo";
 import { routeHash, routeUrl } from "../lib/route";
 import type { Deps } from "./deps";
 
@@ -14,12 +18,20 @@ export function isAdminView(view: PlayerView | AdminView): view is AdminView {
   return "leaderboardOpen" in view;
 }
 
-function copyButton(label: string, text: string): HTMLButtonElement {
+export const COPIED_MS = 2000;
+
+// Le bouton le dit lui-même (« Copié ✓ ») : l'annonce vocale seule ne se voit pas.
+function copyButton(label: string, text: string, onCopied?: () => void): HTMLButtonElement {
   const button = h("button", { type: "button", class: "btn" }, label);
   button.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(text);
       announce("Lien copié.");
+      onCopied?.();
+      button.textContent = "Copié ✓";
+      setTimeout(() => {
+        button.textContent = label;
+      }, COPIED_MS);
     } catch {
       announce("Copie impossible : sélectionne le lien et copie-le à la main.");
     }
@@ -27,15 +39,37 @@ function copyButton(label: string, text: string): HTMLButtonElement {
   return button;
 }
 
+// Feuille de partage du téléphone (mail, notes, messages), là où elle existe.
+function shareButton(title: string, url: string, onShared: () => void): HTMLButtonElement | null {
+  if (typeof navigator.share !== "function") return null;
+  const button = h("button", { type: "button", class: "btn" }, "Partager");
+  button.addEventListener("click", () => {
+    onShared();
+    // Fermer la feuille sans choisir rejette la promesse : ce n'est pas une erreur.
+    navigator.share({ title, url }).catch(() => {});
+  });
+  return button;
+}
+
+function linkBody(label: string, url: string): Node[] {
+  return [qrBlock(url, `QR code : ${label}`), h("p", {}, h("code", {}, url)), copyButton("Copier le lien", url)];
+}
+
 function linkBlock(label: string, url: string): HTMLElement {
-  return h("details", { class: "link-block" }, h("summary", {}, label), qrBlock(url, `QR code : ${label}`), h("p", {}, h("code", {}, url)), copyButton("Copier le lien", url));
+  return h("details", { class: "link-block" }, h("summary", {}, label), ...linkBody(label, url));
+}
+
+// Le code de la partie se dicte ou se recopie quand le QR code est perdu.
+function gameCode(code: string, more = ""): HTMLElement {
+  return h("p", { class: "game-code" }, "Code de la partie : ", h("strong", {}, code), more && ` · ${more}`);
 }
 
 const KIND = { quiz: "Quiz", poll: "Sondage" };
 
+// Trois états, dits en une phrase : fermer n'est pas dévoiler.
 function statusOf(question: AdminQuestion): string {
   if (question.revealed) return "Dévoilée";
-  return question.closed ? "Réponses closes" : "Réponses ouvertes";
+  return question.closed ? "Réponses fermées" : "Réponses ouvertes";
 }
 
 export function mountAdmin(root: HTMLElement, code: string, token: string, deps: Deps): () => void {
@@ -45,7 +79,19 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
   const error = h("p", { class: "error", role: "alert" });
   const connectionNote = h("p", { class: "hint", role: "status" });
   const body = h("div", { class: "page-body" });
-  const editor = questionEditor((question, editing) => send({ type: editing ? "updateQuestion" : "addQuestion", question }));
+  // Après une correction, on ramène le regard à la carte : l'éditeur est en haut de la liste, la carte peut être loin.
+  let scrollTarget: string | null = null;
+  const scrollToCard = (id: string) => body.querySelector(`[data-question="${id}"]`)?.scrollIntoView({ block: "center" });
+  const editor = questionEditor(
+    (question, editing) => send({ type: editing ? "updateQuestion" : "addQuestion", question }),
+    (id, saved) => {
+      if (id === null) return;
+      scrollToCard(id);
+      if (saved) scrollTarget = id;
+    },
+  );
+  // Monter / Descendre reconstruit la liste : le focus revient sur le même geste, sinon le clavier repart du début.
+  let refocus: { id: string; direction: "up" | "down" } | null = null;
   replaceChildren(root, body, error, connectionNote);
 
   // Quitter la page avec une question à moitié saisie : le navigateur demande confirmation.
@@ -54,30 +100,41 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
   };
   window.addEventListener("beforeunload", warnBeforeLeaving);
 
-  // Le lien d'organisateur reste sous les yeux : c'est la seule clé de la partie.
-  function ownerBlock(): HTMLElement {
+  // Le lien d'organisateur : la seule clé de la partie, ouvert tant qu'on ne l'a pas mis de côté.
+  function ownerBlock(fresh: boolean): HTMLElement {
     const url = routeUrl({ name: "admin", code, token });
-    return h(
-      "section",
-      { class: "owner-link" },
-      h("h2", {}, "Ton lien d'organisateur"),
-      h("p", { class: "hint" }, "Garde cette adresse : c'est la seule clé de la partie. Qui la possède peut tout modifier."),
+    const body = [
+      h("p", { class: "hint" }, "Seule clé de la partie : perdue, tu perds la main. Envoie-la-toi (mail, notes)."),
       h("p", {}, h("code", {}, url)),
-      copyButton("Copier le lien d'organisateur", url),
-    );
+      h(
+        "div",
+        { class: "actions" },
+        copyButton("Copier le lien d'organisateur", url, () => markOwnerKeySaved(code)),
+        shareButton("Lien d'organisateur DevineQuoi", url, () => markOwnerKeySaved(code)),
+      ),
+    ];
+    // Ouvert à la première arrivée, sur une partie encore vide : c'est la seule clé, on ne passe pas à côté.
+    // Dès qu'on l'a copié, partagé ou replié, ou qu'une question existe, il se replie et laisse la place au travail.
+    const details = h("details", { class: "owner-link", open: fresh && !ownerKeySaved(code) }, h("summary", {}, "Ton lien d'organisateur (la seule clé de la partie)"), ...body);
+    details.addEventListener("toggle", () => {
+      if (!details.open) markOwnerKeySaved(code);
+    });
+    return details;
   }
 
   // Une question à moitié saisie serait perdue au démarrage : on le dit au lieu de démarrer.
+  const startError = h("p", { class: "error", role: "alert" });
   function start(): void {
     if (editor.isDirty()) {
-      error.textContent = "Une question n'est pas enregistrée : enregistre-la ou annule-la avant de démarrer.";
+      startError.textContent = "Une question n'est pas enregistrée : enregistre-la ou annule-la avant de démarrer.";
       return;
     }
+    startError.textContent = "";
     error.textContent = "";
     send({ type: "start" });
   }
 
-  function renderDraft(view: AdminView, owner: HTMLElement): Node[] {
+  function renderDraft(view: AdminView, owner: HTMLElement): Child[] {
     const title = h("input", { id: "title", type: "text", maxlength: "80", value: view.title, required: true });
     const titleForm = h("form", { class: "inline-form" }, h("label", { for: "title" }, "Titre de la partie"), title, h("button", { type: "submit", class: "btn" }, "Renommer"));
     titleForm.addEventListener("submit", (event) => {
@@ -85,104 +142,262 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
       send({ type: "setTitle", title: title.value });
     });
     editor.setHasQuestions(view.questions.length > 0);
-    return [
-      h("h1", {}, view.title),
-      owner,
-      titleForm,
-      h("p", { class: "hint" }, "Une fois la partie démarrée, les questions ne se modifient plus."),
+    editor.setStarted(false);
+    const hasQuestions = view.questions.length > 0;
+    const list = h(
+      "div",
+      {},
       h("h2", {}, `Questions (${view.questions.length})`),
       h(
         "ol",
         { class: "cards" },
-        ...view.questions.map((question) => {
+        ...view.questions.map((question, index) => {
           const edit = h("button", { type: "button", class: "btn" }, "Modifier");
           edit.addEventListener("click", () => editor.edit(question));
           const copy = h("button", { type: "button", class: "btn" }, "Copier");
           copy.addEventListener("click", () =>
             send({
               type: "addQuestion",
-              question: { id: questionId(), text: question.text, kind: question.kind, answers: [...question.answers], correct: question.correct, shuffle: question.shuffle },
+              question: { id: questionId(), text: question.text, kind: question.kind, answers: [...question.answers], correct: question.correct, shuffle: question.shuffle, place: question.place },
             }),
           );
+          const move = (label: string, direction: "up" | "down", disabled: boolean) => {
+            const button = h("button", { type: "button", class: "btn", "aria-label": `${label} la question ${index + 1}`, "data-move": direction, disabled }, label);
+            button.addEventListener("click", () => {
+              refocus = { id: question.id, direction };
+              send({ type: "moveQuestion", id: question.id, direction });
+            });
+            return button;
+          };
           return h(
             "li",
-            { class: "card" },
-            h("p", {}, h("strong", {}, question.text), " ", h("span", { class: "badge" }, KIND[question.kind]), question.shuffle && h("span", { class: "badge" }, "Réponses mélangées")),
+            { class: "card", "data-question": question.id },
+            h("p", {}, h("strong", {}, fr(`Question ${index + 1} · ${question.text}`)), " ", h("span", { class: "badge" }, KIND[question.kind]), question.shuffle && h("span", { class: "badge" }, "Réponses mélangées")),
+            question.place && h("p", { class: "hint" }, `Objet : ${question.place}`),
             h("ul", {}, ...question.answers.map((answer, index) => h("li", {}, answer, index === question.correct && " ✓ (bonne réponse)"))),
-            h("div", { class: "actions" }, edit, copy, confirmButton("Supprimer", "Confirmer la suppression", () => send({ type: "removeQuestion", id: question.id }))),
-          );
-        }),
-      ),
-      editor.element,
-      view.questions.length > 0
-        ? confirmButton("Démarrer la partie", "Confirmer : démarrer", start, "btn primary")
-        : h("p", { class: "hint" }, "Ajoute au moins une question pour pouvoir démarrer."),
-      h("p", {}, h("a", { href: routeHash({ name: "print", code, token }) }, "Imprimer les QR codes")),
-    ];
-  }
-
-  function renderStarted(view: AdminView, owner: HTMLElement): Node[] {
-    return [
-      h("h1", {}, view.title),
-      owner,
-      h(
-        "div",
-        { class: "actions" },
-        confirmButton("Tout dévoiler", "Confirmer : tout dévoiler", () => send({ type: "revealAll" })),
-        view.leaderboardOpen
-          ? h("span", { class: "badge" }, "Classement ouvert aux joueurs")
-          : confirmButton("Ouvrir le classement", "Confirmer : ouvrir", () => send({ type: "openLeaderboard" })),
-        h("a", { class: "btn", href: routeHash({ name: "print", code, token }) }, "Imprimer les QR codes"),
-      ),
-      linkBlock("Lien et QR code de la partie", routeUrl({ name: "game", code })),
-      h("h2", {}, "Questions"),
-      h(
-        "ol",
-        { class: "cards" },
-        ...view.questions.map((question) =>
-          h(
-            "li",
-            { class: "card" },
-            h("h3", {}, question.text),
-            h("p", {}, h("span", { class: "badge" }, KIND[question.kind]), " ", h("span", { class: "badge" }, statusOf(question)), ` ${question.answered} réponse${question.answered > 1 ? "s" : ""}`),
-            resultList(question.answers, question.counts, { correct: question.correct, mine: null }),
             h(
               "div",
               { class: "actions" },
-              !question.closed && confirmButton("Clore les réponses", "Confirmer : clore", () => send({ type: "closeQuestion", id: question.id })),
-              !question.revealed && confirmButton("Dévoiler", "Confirmer : dévoiler", () => send({ type: "revealQuestion", id: question.id }), "btn primary"),
+              edit,
+              h("span", { class: "move", role: "group", "aria-label": `Ordre de la question ${index + 1}` }, move("Monter", "up", index === 0), move("Descendre", "down", index === view.questions.length - 1)),
+              // Copier et Supprimer servent moins : repliés, pour que la carte garde deux gestes visibles.
+              h("details", { class: "more" }, h("summary", {}, "Autres actions"), h("div", { class: "actions" }, copy, confirmButton("Supprimer", "Confirmer : supprimer", () => send({ type: "removeQuestion", id: question.id })))),
             ),
-            linkBlock("Lien et QR code de la question", routeUrl({ name: "question", code, questionId: question.id })),
-          ),
-        ),
+          );
+        }),
       ),
+      // Juste sous la liste, avant l'éditeur : « Démarrer » reste à portée même formulaire ouvert.
+      hasQuestions &&
+        h(
+          "div",
+          {},
+          h(
+            "div",
+            { class: "actions" },
+            // Dans l'ordre de la soirée : on imprime, puis on démarre (le geste qui ne se défait pas).
+            h("a", { class: "btn", href: routeHash({ name: "print", code, token }) }, "Imprimer les QR codes"),
+            confirmButton("Démarrer la partie", "Confirmer : démarrer", start, "btn primary"),
+          ),
+          startError,
+        ),
+    );
+    return [
+      h("h1", {}, view.title),
+      gameCode(code),
+      owner,
+      // Une seule ligne, qui dit où l'on en est : le formulaire reste près du haut de la page.
+      h(
+        "p",
+        { class: "steps" },
+        ...["Questions", "Imprimer", "Démarrer", "Dévoiler"].flatMap((step, index) => [
+          index > 0 && " · ",
+          // L'étape en cours en gras : sans questions, la première ; avec, l'impression puis le démarrage.
+          h("span", { class: (hasQuestions ? index === 1 || index === 2 : index === 0) ? "is-current" : "" }, `${index + 1} ${step}`),
+        ]),
+      ),
+      h("p", { class: "hint" }, "Ajoute toutes tes questions avant de démarrer : après, on n'en ajoute plus, et une question ne se corrige que tant que personne n'a répondu."),
+      h("div", { class: hasQuestions ? "admin-cols" : "" }, hasQuestions && list, h("div", {}, editor.element)),
+      !hasQuestions && h("p", { class: "hint" }, "Ajoute au moins une question pour pouvoir démarrer."),
+      h("details", { class: "link-block" }, h("summary", {}, "Renommer la partie"), titleForm),
+    ];
+  }
+
+  // Les cartes de la soirée. L'unique bouton plein est la barre du bas, qui dévoile la prochaine question.
+  function questionCards(view: AdminView): HTMLElement {
+    const nextIndex = view.questions.findIndex((question) => !question.revealed);
+    return h(
+      "ol",
+      { class: "cards" },
+      ...view.questions.map((question, index) => {
+        // Corriger une coquille : possible tant que personne n'a répondu et que rien n'est dévoilé.
+        const fix = h("button", { type: "button", class: "btn" }, "Corriger");
+        fix.addEventListener("click", () => editor.edit(question));
+        return h(
+          "li",
+          { class: "card", "data-question": question.id },
+          h("h3", {}, fr(`Question ${index + 1} · ${question.text}`)),
+          h(
+            "p",
+            {},
+            h("span", { class: "badge" }, KIND[question.kind]),
+            " ",
+            h("span", { class: "badge" }, statusOf(question)),
+            index === nextIndex && " ",
+            index === nextIndex && h("span", { class: "badge" }, "Prochaine à dévoiler"),
+            view.players.length > 0 && ` ${question.answered}/${view.players.length} réponses`,
+          ),
+          question.place && h("p", { class: "hint" }, `Objet : ${question.place}`),
+          // Aucun geste affiché sur la carte : le seul qui sert en soirée est dans la barre du bas. Le reste est à portée, replié.
+          !question.revealed &&
+            h(
+              "details",
+              { class: "more" },
+              h("summary", {}, "Autres actions"),
+              h(
+                "div",
+                { class: "actions" },
+                question.answered === 0 && fix,
+                !question.closed && confirmButton("Fermer les réponses", "Confirmer : fermer", () => send({ type: "closeQuestion", id: question.id }), "btn"),
+                // Dévoiler dans le désordre : la prochaine se dévoile par la barre du bas.
+                index !== nextIndex && confirmButton("Dévoiler", "Confirmer : dévoiler", () => send({ type: "revealQuestion", id: question.id }), "btn", `la question ${index + 1}`),
+              ),
+            ),
+          // Une question dévoilée tient en une ligne : la bonne réponse. La répartition et le QR code se déplient à la demande.
+          question.revealed && h("p", { class: "hint" }, question.correct === null ? "Sondage dévoilé." : `Bonne réponse : ${question.answers[question.correct]}`),
+          h(
+            "details",
+            { class: "link-block" },
+            h("summary", {}, "Résultats et QR code"),
+            resultList(question.answers, question.counts, { correct: question.correct, mine: null }),
+            ...linkBody("Lien et QR code de la question", routeUrl({ name: "question", code, questionId: question.id })),
+          ),
+        );
+      }),
+    );
+  }
+
+  // À portée de pouce pendant toute la soirée : le geste central, sans chercher la carte dans la page.
+  function nextBar(view: AdminView): Node[] {
+    const index = view.questions.findIndex((question) => !question.revealed);
+    if (index === -1) return [];
+    const question = view.questions[index];
+    const info = view.players.length === 0 ? "Aucun joueur pour l'instant." : `${question.answered} joueur${question.answered > 1 ? "s" : ""} sur ${view.players.length} ${question.answered > 1 ? "ont" : "a"} répondu.`;
+    return [h("div", { class: "next-bar" }, h("p", { class: "next-info" }, info), confirmButton(`Dévoiler la question ${index + 1}`, `Confirmer : question ${index + 1}`, () => send({ type: "revealQuestion", id: question.id }), "btn primary"))];
+  }
+
+  // Joueurs, classement, gestes irréversibles de fin de soirée.
+  function room(view: AdminView): Child[] {
+    const allRevealed = view.questions.every((question) => question.revealed);
+    return [
       h("h2", {}, `Joueurs (${view.players.length})`),
+      view.players.length > 0 && !allRevealed && h("p", { class: "hint" }, "« Effacer ses réponses » retire ses réponses aux questions encore cachées : il peut répondre de nouveau à celles qui sont ouvertes."),
       view.players.length === 0
         ? h("p", { class: "hint" }, "Personne n'a encore rejoint la partie.")
         : h(
             "ul",
-            { class: "plain-list" },
+            { class: "plain-list players" },
             ...view.players.map((player) =>
-              h("li", {}, `${player.name} · ${player.answered} réponse${player.answered > 1 ? "s" : ""} `, confirmButton("Exclure", "Confirmer l'exclusion", () => send({ type: "kickPlayer", name: player.name }))),
+              h(
+                "li",
+                {},
+                h("span", {}, `${player.name} · ${player.answered} réponse${player.answered > 1 ? "s" : ""}`),
+                h(
+                  "span",
+                  { class: "actions" },
+                  player.answered > 0 && !allRevealed && confirmButton("Effacer ses réponses", "Confirmer : effacer", () => send({ type: "clearAnswers", name: player.name }), "btn", `pour ${player.name}`),
+                  confirmButton("Exclure", "Confirmer : exclure", () => send({ type: "kickPlayer", name: player.name }), "btn", player.name),
+                ),
+              ),
             ),
           ),
       h("h2", {}, "Classement"),
-      view.leaderboard.length === 0
+      h("p", { class: "hint" }, "Un point par bonne réponse à un quiz dévoilé ; les sondages ne comptent pas. Seuls les joueurs qui ont répondu y figurent."),
+      !view.questions.some((question) => question.revealed && question.kind === "quiz")
+        ? h("p", { class: "hint" }, "Les points arrivent avec le premier quiz dévoilé.")
+        : view.leaderboard.length === 0
         ? h("p", { class: "hint" }, "Aucun joueur pour l'instant.")
-        : h("ol", {}, ...view.leaderboard.map((entry) => h("li", {}, `${entry.name} : ${entry.points}`))),
+        : h("ul", { class: "plain-list ranking" }, ...ranked(view.leaderboard).map((row) => h("li", {}, `${ordinal(row)} · ${row.entry.name} : ${row.entry.points}`))),
+      // Les gestes irréversibles, à part de ce qui sert pendant la soirée ; ils disparaissent une fois faits.
+      h("h2", {}, "Fin de soirée"),
+      allRevealed && view.leaderboardOpen
+        ? h("p", { class: "hint" }, "Tout est dévoilé et le classement est ouvert aux joueurs.")
+        : h(
+            "div",
+            {},
+            h("p", { class: "hint" }, "Ces actions ne se défont pas."),
+            h(
+              "div",
+              { class: "actions" },
+              !allRevealed && confirmButton("Tout dévoiler", "Confirmer : tout dévoiler", () => send({ type: "revealAll" })),
+              view.leaderboardOpen ? h("span", { class: "badge" }, "Classement ouvert aux joueurs") : confirmButton("Ouvrir le classement", "Confirmer : ouvrir", () => send({ type: "openLeaderboard" })),
+            ),
+          ),
     ];
   }
 
+  function renderStarted(view: AdminView, owner: HTMLElement): Node[] {
+    editor.setStarted(true);
+    return [
+      h("h1", {}, view.title),
+      gameCode(code, view.players.length === 0 ? "aucun joueur" : `${view.players.length} joueur${view.players.length > 1 ? "s" : ""}`),
+      owner,
+      h("p", { class: "actions" }, h("a", { class: "btn", href: routeHash({ name: "print", code, token }) }, "Imprimer les QR codes")),
+      linkBlock("Inviter des joueurs (lien et QR code)", routeUrl({ name: "game", code })),
+      // Deux colonnes sur grand écran : les questions d'un côté, la salle (joueurs, classement) de l'autre.
+      h(
+        "div",
+        { class: "admin-cols" },
+        h(
+          "div",
+          {},
+          h("h2", {}, "Questions"),
+          editor.element,
+          h("p", { class: "hint" }, "Fermer les réponses : plus personne ne peut répondre. Dévoiler : les joueurs voient le résultat, et les réponses se ferment."),
+          questionCards(view),
+        ),
+        h("div", {}, ...room(view)),
+      ),
+      ...nextBar(view),
+    ];
+  }
+
+  // Une vue qui arrive pendant qu'un bouton est armé (« Confirmer : … ») ne doit pas le remettre
+  // à zéro : on la garde et on l'affiche dès que l'armement tombe, au plus tard à l'expiration.
+  let held: PlayerView | AdminView | null = null;
+  let heldTimer: ReturnType<typeof setTimeout> | undefined;
   connection.onView((view) => {
+    clearTimeout(heldTimer);
+    if (body.querySelector(".is-armed")) {
+      held = view;
+      heldTimer = setTimeout(() => show(held!), CONFIRM_DELAY_MS + 100);
+      return;
+    }
+    show(view);
+  });
+
+  function show(view: PlayerView | AdminView): void {
+    held = null;
     if (!isAdminView(view)) {
       replaceChildren(body, h("h1", {}, "Lien d'organisateur invalide"), h("p", {}, "Ce lien ne donne pas la main sur la partie. Utilise celui que tu as reçu à la création."), h("a", { href: "#/" }, "Retour à l'accueil"));
       return;
     }
     rememberOwned({ code, token, title: view.title });
     document.title = `${view.title} · Organiser · DevineQuoi`;
-    const owner = ownerBlock();
-    replaceChildren(body, ...(view.started ? renderStarted(view, owner) : renderDraft(view, owner)));
-  });
+    // Les blocs dépliés par l'organisateur le restent (le lien d'organisateur a sa propre règle).
+    const opened = Array.from(body.querySelectorAll<HTMLDetailsElement>("details:not(.owner-link)")).map((details) => details.open);
+    replaceChildren(body, ...(view.started ? renderStarted(view, ownerBlock(false)) : renderDraft(view, ownerBlock(view.questions.length === 0))));
+    const now = Array.from(body.querySelectorAll<HTMLDetailsElement>("details:not(.owner-link)"));
+    if (now.length === opened.length) now.forEach((details, index) => (details.open = opened[index]));
+    if (refocus !== null) {
+      const buttons = Array.from(body.querySelectorAll<HTMLButtonElement>(`[data-question="${refocus.id}"] [data-move]`));
+      (buttons.find((button) => button.dataset.move === refocus!.direction && !button.disabled) ?? buttons.find((button) => !button.disabled))?.focus();
+      refocus = null;
+    }
+    if (scrollTarget !== null) {
+      scrollToCard(scrollTarget);
+      scrollTarget = null;
+    }
+  }
   connection.onError((code) => {
     error.textContent = errorText(code);
   });
@@ -194,6 +409,7 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
   });
   connection.connect();
   return () => {
+    clearTimeout(heldTimer);
     window.removeEventListener("beforeunload", warnBeforeLeaving);
     connection.disconnect();
   };
