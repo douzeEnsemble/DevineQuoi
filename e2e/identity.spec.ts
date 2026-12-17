@@ -16,20 +16,20 @@ test("le pseudo n'est demandé qu'une fois, et on peut changer de joueur", async
   // Deuxième QR code sur le même téléphone : aucun pseudo redemandé.
   await phone.goto(second);
   await expect(phone.getByRole("heading", { level: 1, name: "Un autre ?" })).toBeVisible();
-  await expect(phone.getByText("Tu joues en tant que Mamie")).toBeVisible();
+  await expect(phone.getByText("Changer de joueur (tu es Mamie)")).toBeVisible();
   await expect(phone.locator('input[autocomplete="nickname"]')).toBeHidden();
 
   // Un enfant joue sur le même téléphone, sous son nom.
-  await phone.getByText("Tu joues en tant que Mamie").click();
+  await phone.getByText("Changer de joueur (tu es Mamie)").click();
   await phone.fill('.switcher input[autocomplete="nickname"]', "Louis");
   await phone.click("text=Ajouter");
-  await expect(phone.getByText("Tu joues en tant que Louis")).toBeVisible();
+  await expect(phone.getByText("Changer de joueur (tu es Louis)")).toBeVisible();
   await expect(admin.getByRole("heading", { name: "Joueurs (2)" })).toBeVisible();
 
   // Retour sur le premier profil.
-  await phone.getByText("Tu joues en tant que Louis").click();
+  await phone.getByText("Changer de joueur (tu es Louis)").click();
   await phone.click("text=Jouer en tant que Mamie");
-  await expect(phone.getByText("Tu joues en tant que Mamie")).toBeVisible();
+  await expect(phone.getByText("Changer de joueur (tu es Mamie)")).toBeVisible();
 });
 
 test("deux joueurs du même nom reçoivent des pseudos distincts", async ({ page, browser }) => {

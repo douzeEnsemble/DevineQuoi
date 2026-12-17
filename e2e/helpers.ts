@@ -15,7 +15,7 @@ export async function createGame(page: Page, title = "Rallye de test"): Promise<
 }
 
 export async function addQuestion(page: Page, text: string, answers: string[], options: { poll?: boolean; correct?: number; shuffle?: boolean } = {}): Promise<void> {
-  // Dès qu'il y a une question, le formulaire est replié derrière ce bouton.
+  // Après un ajout, le formulaire reste ouvert pour enchaîner ; replié, il se rouvre par ce bouton.
   const open = page.getByRole("button", { name: "Ajouter une question" });
   if (await open.isVisible()) await open.click();
   await page.fill("#q-text", text);
@@ -56,8 +56,16 @@ export async function joinAs(player: Page, url: string, name: string): Promise<v
   await player.click("text=Jouer");
 }
 
+// Réponse définitive : un premier appui demande confirmation, le second l'envoie.
+export async function validateAnswer(player: Page): Promise<void> {
+  await player.click("text=Valider ma réponse");
+  // Un second appui trop rapide est ignoré : on laisse le temps de relire.
+  await player.waitForTimeout(450);
+  await player.getByRole("button", { name: /^Confirmer : «/ }).click();
+}
+
 export async function answer(player: Page, label: string): Promise<void> {
   await player.getByText(label, { exact: true }).click();
-  await player.click("text=Valider ma réponse");
+  await validateAnswer(player);
   await expect(player.getByText(`Ta réponse : ${label}`)).toBeVisible();
 }

@@ -16,7 +16,7 @@ for (const scheme of ["light", "dark"] as const) {
 
     test("axe : accueil", async ({ page }) => {
       await page.goto("/");
-      await expect(page.getByRole("heading", { level: 1, name: "DevineQuoi" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "Réponds maintenant, découvre plus tard" })).toBeVisible();
       expect(await violations(page)).toEqual([]);
     });
 
@@ -47,9 +47,9 @@ for (const scheme of ["light", "dark"] as const) {
       expect(await violations(player)).toEqual([]);
       await answer(player, "Un chien");
       expect(await violations(player)).toEqual([]);
-      await admin.getByRole("button", { name: "Dévoiler", exact: true }).click();
-      await admin.click("text=Confirmer : dévoiler");
-      await expect(player.getByText("Bonne réponse !")).toBeVisible();
+      await admin.getByRole("button", { name: "Dévoiler la question 1" }).click();
+      await admin.click("text=Confirmer : question 1");
+      await expect(player.locator(".stamp-big")).toBeVisible();
       expect(await violations(player)).toEqual([]);
       await player.click("text=Toutes les questions");
       await expect(player.getByRole("heading", { name: "Les questions" })).toBeVisible();
@@ -60,6 +60,7 @@ for (const scheme of ["light", "dark"] as const) {
 
 test("axe : affichage adapté activé", async ({ page }) => {
   await page.goto("/");
+  await page.getByText("Affichage : thème et texte adapté").click();
   await page.getByRole("button", { name: /Affichage adapté/ }).click();
   expect(await violations(page)).toEqual([]);
 });
