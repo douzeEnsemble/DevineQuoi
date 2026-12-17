@@ -286,3 +286,12 @@ Message de statut fixe en bas au centre (visible seulement s'il a du texte), ban
 - Fin de partie : le tampon de rang dit « Tu es 1er sur 4 » ; l'égalité est dite à côté, avec les noms. Ma ligne du classement a la forme d'un billet en pointillés. Dans la répartition, seule la barre de la bonne réponse est pleine.
 - Thème : « Auto », « Clair », « Sombre » ; ce que l'appareil impose en Auto est dit en infobulle. Un champ en erreur prend la couleur d'erreur (`aria-invalid`). L'accueil n'est plus défilé à l'arrivée (`focus` sans défilement).
 - Gardé tel quel : formulaire d'ajout ouvert après un ajout (on enchaîne les objets), donc « Démarrer » descend avec la liste.
+
+## Ajouts de la 11e passe
+- Étapes du brouillon : pastilles numérotées (fait : contour ocre brûlé, en cours : pastille ocre pleine, à venir : contour discret), plus des liens soulignés.
+- Admin démarrée : la question à dévoiler en premier a un cadre ocre (`is-next`). Le repli de chaque carte dit ce qu'il contient (« Corriger, fermer », « Fermer, dévoiler »…) et n'existe que s'il contient un geste ; en brouillon : « Copier, supprimer ».
+- Barre du bas : elle dit la conséquence (« Dévoiler montre le résultat aux joueurs et ferme les réponses. ») ; la page garde de quoi défiler sous elle.
+- Joueur : « Toutes les questions » est le bouton, « Question suivante » un simple lien (l'ordre est libre, chaque question tient à un objet). La consigne « appuie de nouveau » est effacée dès que la réponse part.
+- Lieu de l'objet : le champ dit qu'il est imprimé sur la carte du QR code, jamais montré dans les questions. Accueil : l'amorce explique le parcours (scanner, répondre, découvrir au dévoilement). « Démarrer » dit qu'il fige la liste.
+- Répartition : le gras va à la bonne réponse, pas à la mienne.
+- Écartés : pourcentage dès 2 réponses (décision de la 9e passe), bandeau de dévoilement sous la page, saisie en lot et type de question en boutons (nouvelles fonctions), tailles de police hors rampe (cosmétique), toast sur le classement.

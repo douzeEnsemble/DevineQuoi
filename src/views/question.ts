@@ -96,6 +96,8 @@ function answerForm(question: PlayerQuestion, order: number[], send: (index: num
     submit.classList.remove("is-armed");
     submit.disabled = true;
     submit.textContent = "Envoi de ta réponse…";
+    // La consigne « appuie de nouveau » n'a plus lieu d'être : un lecteur d'écran ne la relit pas.
+    announce("", true);
     send(Number(chosen.value));
     // Pas de nouvelle vue du serveur : on le dit et on rend la main, la réponse n'est peut-être pas partie.
     setTimeout(() => {
@@ -129,8 +131,8 @@ function questionBody(view: PlayerView, question: PlayerQuestion, code: string, 
     h(
       "p",
       { class: "nav-links" },
-      withNext && next && h("a", { class: "btn", href: routeHash({ name: "question", code, questionId: next.id }) }, "Question suivante"),
-      link(code, "Toutes les questions"),
+      withNext && next && h("a", { href: routeHash({ name: "question", code, questionId: next.id }) }, "Question suivante"),
+      h("a", { class: "btn", href: routeHash({ name: "game", code }) }, "Toutes les questions"),
     );
   const total = view.questions.length;
   const position = view.questions.findIndex((candidate) => candidate.id === question.id) + 1;

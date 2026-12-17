@@ -180,7 +180,7 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
               edit,
               h("span", { class: "move", role: "group", "aria-label": `Ordre de la question ${index + 1}` }, move("Monter", "up", index === 0), move("Descendre", "down", index === view.questions.length - 1)),
               // Copier et Supprimer servent moins : repliés, pour que la carte garde deux gestes visibles.
-              h("details", { class: "more" }, h("summary", {}, "Autres actions"), h("div", { class: "actions" }, copy, confirmButton("Supprimer", "Confirmer : supprimer", () => send({ type: "removeQuestion", id: question.id })))),
+              h("details", { class: "more" }, h("summary", {}, "Copier, supprimer"), h("div", { class: "actions" }, copy, confirmButton("Supprimer", "Confirmer : supprimer", () => send({ type: "removeQuestion", id: question.id })))),
             ),
           );
         }),
@@ -197,6 +197,7 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
             h("a", { class: "btn", href: routeHash({ name: "print", code, token }) }, "Imprimer les QR codes"),
             confirmButton("Démarrer la partie", "Confirmer : démarrer", start, "btn primary"),
           ),
+          h("p", { class: "hint" }, "Démarrer fige la liste : plus de nouvelle question ensuite."),
           startError,
         ),
     );
@@ -208,11 +209,11 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
       h(
         "p",
         { class: "steps" },
-        ...["Questions", "Imprimer", "Démarrer", "Dévoiler"].flatMap((step, index) => [
-          index > 0 && " · ",
-          // L'étape en cours en gras : sans questions, la première ; avec, l'impression puis le démarrage.
-          h("span", { class: (hasQuestions ? index === 1 || index === 2 : index === 0) ? "is-current" : "" }, `${index + 1} ${step}`),
-        ]),
+        ...["Questions", "Imprimer", "Démarrer", "Dévoiler"].map((step, index) => {
+          // Fait, en cours ou à venir : sans questions, la première est en cours ; avec, l'impression puis le démarrage.
+          const current = hasQuestions ? index === 1 || index === 2 : index === 0;
+          return h("span", { class: current ? "is-current" : index === 0 && hasQuestions ? "is-done" : "" }, h("b", {}, String(index + 1)), ` ${step}`);
+        }),
       ),
       h("p", { class: "hint" }, "Ajoute toutes tes questions avant de démarrer : après, on n'en ajoute plus, et une question ne se corrige que tant que personne n'a répondu."),
       h("div", { class: hasQuestions ? "admin-cols" : "" }, hasQuestions && list, h("div", {}, editor.element)),
@@ -231,9 +232,11 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
         // Corriger une coquille : possible tant que personne n'a répondu et que rien n'est dévoilé.
         const fix = h("button", { type: "button", class: "btn" }, "Corriger");
         fix.addEventListener("click", () => editor.edit(question));
+        // Le repli dit ce qu'il contient, et n'existe que s'il contient quelque chose.
+        const gestures = [question.answered === 0 && "corriger", !question.closed && "fermer", index !== nextIndex && "dévoiler"].filter((name): name is string => name !== false);
         return h(
           "li",
-          { class: "card", "data-question": question.id },
+          { class: index === nextIndex ? "card is-next" : "card", "data-question": question.id },
           h("h3", {}, fr(`Question ${index + 1} · ${question.text}`)),
           h(
             "p",
@@ -248,10 +251,11 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
           question.place && h("p", { class: "hint" }, `Objet : ${question.place}`),
           // Aucun geste affiché sur la carte : le seul qui sert en soirée est dans la barre du bas. Le reste est à portée, replié.
           !question.revealed &&
+            gestures.length > 0 &&
             h(
               "details",
               { class: "more" },
-              h("summary", {}, "Autres actions"),
+              h("summary", {}, gestures.map((name, i) => (i === 0 ? name[0].toUpperCase() + name.slice(1) : name)).join(", ")),
               h(
                 "div",
                 { class: "actions" },
@@ -281,7 +285,8 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
     if (index === -1) return [];
     const question = view.questions[index];
     const info = view.players.length === 0 ? "Aucun joueur pour l'instant." : `${question.answered} joueur${question.answered > 1 ? "s" : ""} sur ${view.players.length} ${question.answered > 1 ? "ont" : "a"} répondu.`;
-    return [h("div", { class: "next-bar" }, h("p", { class: "next-info" }, info), confirmButton(`Dévoiler la question ${index + 1}`, `Confirmer : question ${index + 1}`, () => send({ type: "revealQuestion", id: question.id }), "btn primary"))];
+    const effect = "Dévoiler montre le résultat aux joueurs et ferme les réponses.";
+    return [h("div", { class: "next-bar" }, h("p", { class: "next-info" }, `${info} ${effect}`), confirmButton(`Dévoiler la question ${index + 1}`, `Confirmer : question ${index + 1}`, () => send({ type: "revealQuestion", id: question.id }), "btn primary"))];
   }
 
   // Joueurs, classement, gestes irréversibles de fin de soirée.
