@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { addQuestion, answer, createGame, newPlayer, questionUrl, startGame } from "./helpers";
+import { addQuestion, answer, createGame, newPlayer, questionUrl, openTab, startGame } from "./helpers";
 
 // A11Y-02 : chaque page et chaque état qui change le DOM passent par axe-core,
 // dans les deux thèmes (A11Y-05).
@@ -28,6 +28,10 @@ for (const scheme of ["light", "dark"] as const) {
       await startGame(admin);
       await admin.locator("details.link-block summary").first().click();
       expect(await violations(admin)).toEqual([]);
+      for (const name of ["Joueurs", "Réglages"] as const) {
+        await openTab(admin, name);
+        expect(await violations(admin)).toEqual([]);
+      }
       await admin.click("text=Imprimer les QR codes");
       await expect(admin.locator(".sheet svg")).toHaveCount(2);
       expect(await violations(admin)).toEqual([]);

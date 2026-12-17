@@ -252,7 +252,7 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
         const fix = h("button", { type: "button", class: "btn" }, "Corriger");
         fix.addEventListener("click", () => editor.edit(question));
         // Le repli n'existe que s'il contient quelque chose.
-        const gestures = [question.answered === 0, !question.closed, index !== nextIndex].filter(Boolean);
+        const gestures = question.revealed ? [] : [question.answered === 0, !question.closed, index !== nextIndex].filter(Boolean);
         return h(
           "li",
           { class: index === nextIndex ? "card is-next" : "card", "data-question": question.id },
@@ -268,13 +268,14 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
             view.players.length > 0 && ` ${question.answered}/${view.players.length} réponses`,
           ),
           question.place && h("p", { class: "hint" }, `Objet : ${question.place}`),
-          // Aucun geste affiché sur la carte : le seul qui sert en soirée est dans la barre du bas. Le reste est à portée, replié.
-          !question.revealed &&
+          // La ligne de situation est toujours là : la bonne réponse se lit sans rien ouvrir.
+          situation(question) && h("p", { class: "hint" }, situation(question)),
+          // Un seul repli par carte : les gestes rares (corriger, fermer, dévoiler dans le désordre), la répartition et le QR code.
+          h(
+            "details",
+            { class: "more link-block" },
+            h("summary", {}, gestures.length > 0 ? "Actions, résultats et QR code" : "Résultats et QR code"),
             gestures.length > 0 &&
-            h(
-              "details",
-              { class: "more" },
-              h("summary", {}, "Plus d'actions"),
               h(
                 "div",
                 { class: "actions" },
@@ -283,14 +284,6 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
                 // Dévoiler dans le désordre : la prochaine se dévoile par la barre du bas.
                 index !== nextIndex && confirmButton("Dévoiler", "Confirmer : dévoiler", () => send({ type: "revealQuestion", id: question.id }), "btn", `la question ${index + 1}`),
               ),
-            ),
-          // Une question dévoilée tient en une ligne : la bonne réponse. La répartition et le QR code se déplient à la demande.
-          // La ligne de situation est toujours là : la bonne réponse se lit sans rien ouvrir.
-          situation(question) && h("p", { class: "hint" }, situation(question)),
-          h(
-            "details",
-            { class: "link-block" },
-            h("summary", {}, "Résultats et QR code"),
             resultList(question.answers, question.counts, { correct: question.correct, mine: null }),
             ...linkBody("Lien et QR code de la question", routeUrl({ name: "question", code, questionId: question.id })),
           ),
@@ -309,80 +302,94 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
     return [h("div", { class: "next-bar" }, h("p", { class: "next-info" }, `${info} ${effect}`), confirmButton(`Dévoiler la question ${index + 1}`, `Confirmer : question ${index + 1}`, () => send({ type: "revealQuestion", id: question.id }), "btn primary"))];
   }
 
-  // Joueurs, classement, gestes irréversibles de fin de soirée.
-  function room(view: AdminView): Child[] {
+  // Onglet « Joueurs » : la salle et le classement.
+  function playersPanel(view: AdminView): Child[] {
     const allRevealed = view.questions.every((question) => question.revealed);
     return [
-      h("h2", {}, `Joueurs (${view.players.length})`),
-      view.players.length > 0 && !allRevealed && h("p", { class: "hint" }, "« Effacer ses réponses » retire ses réponses aux questions encore cachées : il peut répondre de nouveau à celles qui sont ouvertes."),
-      view.players.length === 0
-        ? h("p", { class: "hint" }, "Personne n'a encore rejoint la partie.")
-        : h(
-            "ul",
-            { class: "plain-list players" },
-            ...view.players.map((player) =>
-              h(
-                "li",
-                {},
-                h("span", {}, `${player.name} · ${player.answered} réponse${player.answered > 1 ? "s" : ""}`),
+      h(
+        "section",
+        { class: "panel" },
+        h("h2", {}, `Joueurs (${view.players.length})`),
+        view.players.length > 0 && !allRevealed && h("p", { class: "hint" }, "« Effacer ses réponses » retire ses réponses aux questions encore cachées : il peut répondre de nouveau à celles qui sont ouvertes."),
+        view.players.length === 0
+          ? h("p", { class: "hint" }, "Personne n'a encore rejoint la partie.")
+          : h(
+              "ul",
+              { class: "plain-list players" },
+              ...view.players.map((player) =>
                 h(
-                  "span",
-                  { class: "actions" },
-                  player.answered > 0 && !allRevealed && confirmButton("Effacer ses réponses", "Confirmer : effacer", () => send({ type: "clearAnswers", name: player.name }), "btn", `pour ${player.name}`),
-                  confirmButton("Exclure", "Confirmer : exclure", () => send({ type: "kickPlayer", name: player.name }), "btn", player.name),
+                  "li",
+                  {},
+                  h("span", {}, `${player.name} · ${player.answered} réponse${player.answered > 1 ? "s" : ""}`),
+                  h(
+                    "span",
+                    { class: "actions" },
+                    player.answered > 0 && !allRevealed && confirmButton("Effacer ses réponses", "Confirmer : effacer", () => send({ type: "clearAnswers", name: player.name }), "btn", `pour ${player.name}`),
+                    confirmButton("Exclure", "Confirmer : exclure", () => send({ type: "kickPlayer", name: player.name }), "btn", player.name),
+                  ),
                 ),
               ),
             ),
-          ),
-      h("h2", {}, "Classement"),
-      h("p", { class: "hint" }, "Un point par bonne réponse à un quiz dévoilé ; les sondages ne comptent pas. Seuls les joueurs qui ont répondu y figurent."),
-      !view.questions.some((question) => question.revealed && question.kind === "quiz")
-        ? h("p", { class: "hint" }, "Les points arrivent avec le premier quiz dévoilé.")
-        : view.leaderboard.length === 0
-        ? h("p", { class: "hint" }, "Aucun joueur pour l'instant.")
-        : h("ul", { class: "plain-list ranking" }, ...ranked(view.leaderboard).map((row) => h("li", {}, `${ordinal(row)} · ${row.entry.name} : ${row.entry.points}`))),
-      // Les gestes irréversibles, à part de ce qui sert pendant la soirée ; ils disparaissent une fois faits.
-      h("h2", {}, "Terminer la partie"),
-      allRevealed && view.leaderboardOpen
-        ? h("p", { class: "hint" }, "Tout est dévoilé et le classement est ouvert aux joueurs.")
-        : h(
-            "div",
-            {},
-            h("p", { class: "hint" }, "Ces actions ne se défont pas."),
-            h(
-              "div",
-              { class: "actions" },
-              !allRevealed && confirmButton("Tout dévoiler", "Confirmer : tout dévoiler", () => send({ type: "revealAll" })),
-              view.leaderboardOpen ? h("span", { class: "badge" }, "Classement ouvert aux joueurs") : confirmButton("Ouvrir le classement", "Confirmer : ouvrir", () => send({ type: "openLeaderboard" })),
-            ),
-          ),
+      ),
+      h(
+        "section",
+        { class: "panel" },
+        h("h2", {}, "Classement"),
+        h("p", { class: "hint" }, "Un point par bonne réponse à un quiz dévoilé ; les sondages ne comptent pas. Seuls les joueurs qui ont répondu y figurent."),
+        !view.questions.some((question) => question.revealed && question.kind === "quiz")
+          ? h("p", { class: "hint" }, "Les points arrivent avec le premier quiz dévoilé.")
+          : view.leaderboard.length === 0
+          ? h("p", { class: "hint" }, "Aucun joueur pour l'instant.")
+          : h("ul", { class: "plain-list ranking" }, ...ranked(view.leaderboard).map((row) => h("li", {}, `${ordinal(row)} · ${row.entry.name} : ${row.entry.points}`))),
+        // Irréversible : on le dit, et il disparaît une fois fait.
+        view.leaderboardOpen
+          ? h("p", {}, h("span", { class: "badge" }, "Classement ouvert aux joueurs"))
+          : h("div", { class: "actions" }, confirmButton("Ouvrir le classement", "Confirmer : ouvrir", () => send({ type: "openLeaderboard" })), h("span", { class: "hint" }, "Ne se défait pas.")),
+      ),
     ];
   }
 
+  // Onglet « Réglages » : ce qui sert avant et après la soirée, pas pendant.
+  function settingsPanel(view: AdminView, owner: HTMLElement): Child[] {
+    return [
+      h("section", { class: "panel" }, h("h2", {}, "Partager"), linkBlock("Inviter des joueurs (lien et QR code)", routeUrl({ name: "game", code })), h("p", { class: "actions" }, h("a", { class: "btn", href: routeHash({ name: "print", code, token }) }, "Imprimer les QR codes"))),
+      h("section", { class: "panel" }, h("h2", {}, "Déroulement"), navigationOption(view)),
+      h("section", { class: "panel" }, h("h2", {}, "Accès organisateur"), owner),
+    ];
+  }
+
+  // Les trois onglets. Changer d'onglet ne reconstruit rien : seul l'affichage change, rien de ce qui est ouvert ou armé n'est perdu.
+  const TABS = [
+    { id: "questions", label: "Questions" },
+    { id: "players", label: "Joueurs" },
+    { id: "settings", label: "Réglages" },
+  ] as const;
+  let tab: (typeof TABS)[number]["id"] = "questions";
+
   function renderStarted(view: AdminView, owner: HTMLElement): Node[] {
     editor.setStarted(true);
+    const revealed = view.questions.filter((question) => question.revealed).length;
+    const panels = [
+      h("div", { id: "tab-questions" }, editor.element, questionCards(view), !view.questions.every((question) => question.revealed) && h("div", { class: "actions" }, confirmButton("Tout dévoiler", "Confirmer : tout dévoiler", () => send({ type: "revealAll" }))), ...nextBar(view)),
+      h("div", { id: "tab-players" }, ...playersPanel(view)),
+      h("div", { id: "tab-settings" }, ...settingsPanel(view, owner)),
+    ];
+    const buttons = TABS.map(({ id, label }) => h("button", { type: "button", "aria-controls": `tab-${id}` }, label));
+    const select = (selected: (typeof TABS)[number]["id"]) => {
+      tab = selected;
+      TABS.forEach(({ id }, index) => {
+        panels[index].hidden = id !== selected;
+        buttons[index].setAttribute("aria-current", String(id === selected));
+      });
+    };
+    buttons.forEach((button, index) => button.addEventListener("click", () => select(TABS[index].id)));
+    select(tab);
     return [
       h("h1", {}, view.title),
       gameCode(code, view.players.length === 0 ? "aucun joueur" : `${view.players.length} joueur${view.players.length > 1 ? "s" : ""}`),
-      owner,
-      h("p", { class: "actions" }, h("a", { class: "btn", href: routeHash({ name: "print", code, token }) }, "Imprimer les QR codes")),
-      linkBlock("Inviter des joueurs (lien et QR code)", routeUrl({ name: "game", code })),
-      navigationOption(view),
-      // Deux colonnes sur grand écran : les questions d'un côté, la salle (joueurs, classement) de l'autre.
-      h(
-        "div",
-        { class: "admin-cols" },
-        h(
-          "div",
-          {},
-          h("h2", {}, "Questions"),
-          editor.element,
-          h("p", { class: "hint" }, "Fermer les réponses : plus personne ne peut répondre. Dévoiler : les joueurs voient le résultat, et les réponses se ferment."),
-          questionCards(view),
-        ),
-        h("div", {}, ...room(view)),
-      ),
-      ...nextBar(view),
+      h("p", { class: "progress" }, h("label", { for: "revealed" }, `Dévoilées : ${revealed} sur ${view.questions.length}`), h("progress", { id: "revealed", max: String(view.questions.length), value: String(revealed) })),
+      ...panels,
+      h("nav", { class: "tabs", "aria-label": "Sections" }, ...buttons),
     ];
   }
 

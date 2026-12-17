@@ -31,7 +31,12 @@ export async function addQuestion(page: Page, text: string, answers: string[], o
 export async function startGame(page: Page): Promise<void> {
   await page.click("text=Démarrer la partie");
   await page.click("text=Confirmer : démarrer");
-  await expect(page.getByRole("heading", { name: "Joueurs (0)" })).toBeVisible();
+  await expect(page.locator("nav.tabs")).toBeVisible();
+}
+
+// La partie en cours a trois onglets : Questions, Joueurs, Réglages.
+export async function openTab(page: Page, name: "Questions" | "Joueurs" | "Réglages"): Promise<void> {
+  await page.locator("nav.tabs").getByRole("button", { name }).click();
 }
 
 // Adresse du QR code de la question n (à partir de 0), lue dans la page organisateur.

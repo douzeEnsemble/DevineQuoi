@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addQuestion, createGame, newPlayer, joinAs, questionUrl, startGame, validateAnswer } from "./helpers";
+import { addQuestion, createGame, newPlayer, joinAs, questionUrl, openTab, startGame, validateAnswer } from "./helpers";
 
 test("le logo dE tient sur une ligne", async ({ page }) => {
   await page.goto("/");
@@ -29,6 +29,7 @@ test("le lien d'organisateur s'ouvre à la première arrivée, puis reste repli�
   await addQuestion(admin, "Un objet ?", ["A", "B"]);
   await startGame(admin);
   await expect(link).toBeHidden();
+  await openTab(admin, "Réglages");
   await admin.locator(".owner-link summary").click();
   await expect(link).toBeVisible();
 });
