@@ -25,7 +25,7 @@ function game(): GameState {
   return play(
     createGame("abc123", "Rallye")!,
     { type: "addQuestion", question: { id: "q1abcd", text: "Un", kind: "quiz", answers: ["A", "B"], correct: 1, shuffle: false } },
-    { type: "addQuestion", question: { id: "q2abcd", text: "Deux", kind: "quiz", answers: ["A", "B", "C"], correct: 0, shuffle: true } },
+    { type: "addQuestion", question: { id: "q2abcd", text: "Deux", kind: "quiz", answers: ["A", "B", "C"], correct: 0, shuffle: true, place: "Sous l'escalier" } },
     { type: "addQuestion", question: { id: "q3abcd", text: "Trois", kind: "poll", answers: ["A", "B"], correct: null, shuffle: false } },
     { type: "start" },
     { type: "join", playerId: ids[0], name: "Zoé" },
@@ -153,10 +153,11 @@ describe("playerView", () => {
     ]);
   });
 
-  it("départage les ex æquo par ordre alphabétique", () => {
-    const state = play(game(), { type: "openLeaderboard" });
+  it("ne classe que les joueurs qui ont répondu, ex æquo par ordre alphabétique", () => {
+    const empty = play(game(), { type: "openLeaderboard" });
+    expect(playerView(empty, null).leaderboard).toEqual([]);
+    const state = play(game(), answer(2, "q3abcd", 0), answer(0, "q3abcd", 1), { type: "openLeaderboard" });
     expect(playerView(state, null).leaderboard).toEqual([
-      { name: "Léa", points: 0 },
       { name: "Tom", points: 0 },
       { name: "Zoé", points: 0 },
     ]);
@@ -172,9 +173,9 @@ describe("adminView", () => {
       started: true,
       leaderboardOpen: false,
       questions: [
-        { id: "q1abcd", text: "Un", kind: "quiz", answers: ["A", "B"], correct: 1, shuffle: false, closed: false, revealed: false, counts: [0, 2], answered: 2 },
-        { id: "q2abcd", text: "Deux", kind: "quiz", answers: ["A", "B", "C"], correct: 0, shuffle: true, closed: false, revealed: false, counts: [0, 0, 1], answered: 1 },
-        { id: "q3abcd", text: "Trois", kind: "poll", answers: ["A", "B"], correct: null, shuffle: false, closed: false, revealed: false, counts: [0, 0], answered: 0 },
+        { id: "q1abcd", text: "Un", kind: "quiz", answers: ["A", "B"], correct: 1, shuffle: false, place: "", closed: false, revealed: false, counts: [0, 2], answered: 2 },
+        { id: "q2abcd", text: "Deux", kind: "quiz", answers: ["A", "B", "C"], correct: 0, shuffle: true, place: "Sous l'escalier", closed: false, revealed: false, counts: [0, 0, 1], answered: 1 },
+        { id: "q3abcd", text: "Trois", kind: "poll", answers: ["A", "B"], correct: null, shuffle: false, place: "", closed: false, revealed: false, counts: [0, 0], answered: 0 },
       ],
       players: [
         { name: "Zoé", answered: 1 },
@@ -183,7 +184,6 @@ describe("adminView", () => {
       ],
       leaderboard: [
         { name: "Léa", points: 0 },
-        { name: "Tom", points: 0 },
         { name: "Zoé", points: 0 },
       ],
     });

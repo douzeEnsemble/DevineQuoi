@@ -3,6 +3,7 @@ export const LIMITS = {
   title: 80,
   question: 200,
   answer: 80,
+  place: 60,
   player: 24,
   questions: 50,
   minAnswers: 2,
@@ -25,11 +26,15 @@ export interface Question {
   // Chaque joueur voit les réponses dans un ordre qui lui est propre (le
   // serveur garde l'ordre de l'organisateur : les indices ne changent pas).
   shuffle: boolean;
+  // Où est l'objet (facultatif, "" si non renseigné) : pour l'organisateur et la planche
+  // imprimée, jamais montré aux joueurs.
+  place: string;
   closed: boolean;
   revealed: boolean;
 }
 
-export type QuestionInput = Pick<Question, "id" | "text" | "kind" | "answers" | "correct" | "shuffle">;
+// `place` est facultatif : un client resté sur l'ancienne version ne l'envoie pas.
+export type QuestionInput = Pick<Question, "id" | "text" | "kind" | "answers" | "correct" | "shuffle"> & { place?: string };
 
 // `id` est le secret du joueur (jamais envoyé aux autres) ; `name` est public.
 export interface Player {
@@ -61,12 +66,14 @@ export type ClientMessage =
   | { type: "addQuestion"; question: QuestionInput }
   | { type: "updateQuestion"; question: QuestionInput }
   | { type: "removeQuestion"; id: string }
+  | { type: "moveQuestion"; id: string; direction: "up" | "down" }
   | { type: "start" }
   | { type: "closeQuestion"; id: string }
   | { type: "revealQuestion"; id: string }
   | { type: "revealAll" }
   | { type: "openLeaderboard" }
   | { type: "kickPlayer"; name: string }
+  | { type: "clearAnswers"; name: string }
   | { type: "join"; playerId: string; name: string }
   | { type: "answer"; playerId: string; questionId: string; choice: number };
 
@@ -136,6 +143,7 @@ export interface AdminQuestion {
   answers: string[];
   correct: number | null;
   shuffle: boolean;
+  place: string;
   closed: boolean;
   revealed: boolean;
   counts: number[];
