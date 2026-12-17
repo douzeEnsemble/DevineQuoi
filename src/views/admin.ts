@@ -139,6 +139,18 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
     send({ type: "start" });
   }
 
+  // Réglage de la partie, modifiable à tout moment : les joueurs passent-ils d'une question à l'autre ?
+  function navigationOption(view: AdminView): HTMLElement {
+    const box = h("input", { id: "navigation", type: "checkbox", checked: view.navigation });
+    box.addEventListener("change", () => send({ type: "setNavigation", allowed: box.checked }));
+    return h(
+      "div",
+      {},
+      h("label", { class: "check", for: "navigation" }, box, h("span", {}, "Les joueurs peuvent passer d'une question à l'autre")),
+      h("p", { class: "hint" }, "Décoché, la page d'une question n'affiche ni « Question suivante » ni la liste des questions : on ne trouve la suite qu'en scannant l'objet."),
+    );
+  }
+
   function renderDraft(view: AdminView, owner: HTMLElement): Child[] {
     const title = h("input", { id: "title", type: "text", maxlength: "80", value: view.title, required: true });
     const titleForm = h("form", { class: "inline-form" }, h("label", { for: "title" }, "Titre de la partie"), title, h("button", { type: "submit", class: "btn" }, "Renommer"));
@@ -224,6 +236,7 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
       h("p", { class: "hint" }, "Ajoute toutes tes questions avant de démarrer : après, on n'en ajoute plus, et une question ne se corrige que tant que personne n'a répondu."),
       h("div", { class: hasQuestions ? "admin-cols" : "" }, hasQuestions && list, h("div", {}, editor.element)),
       !hasQuestions && h("p", { class: "hint" }, "Ajoute au moins une question pour pouvoir démarrer."),
+      navigationOption(view),
       h("details", { class: "link-block" }, h("summary", {}, "Renommer la partie"), titleForm),
     ];
   }
@@ -354,6 +367,7 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
       owner,
       h("p", { class: "actions" }, h("a", { class: "btn", href: routeHash({ name: "print", code, token }) }, "Imprimer les QR codes")),
       linkBlock("Inviter des joueurs (lien et QR code)", routeUrl({ name: "game", code })),
+      navigationOption(view),
       // Deux colonnes sur grand écran : les questions d'un côté, la salle (joueurs, classement) de l'autre.
       h(
         "div",

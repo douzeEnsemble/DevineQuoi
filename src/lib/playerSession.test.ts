@@ -5,7 +5,7 @@ import { newlyRevealed, reopened, trackPlayer } from "./playerSession";
 const profile = { id: "p1", name: "Léa" };
 
 function playerView(over: Partial<PlayerView> = {}): PlayerView {
-  return { code: "ABC123", title: "T", started: true, me: null, score: null, questions: [], leaderboard: null, ...over };
+  return { code: "ABC123", title: "T", started: true, me: null, score: null, questions: [], leaderboard: null, navigation: true, ...over };
 }
 
 function setup() {

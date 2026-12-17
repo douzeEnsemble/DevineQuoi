@@ -46,6 +46,7 @@ describe("playerView", () => {
       score: null,
       questions: [],
       leaderboard: null,
+      navigation: true,
     });
   });
 
@@ -164,6 +165,16 @@ describe("playerView", () => {
   });
 });
 
+describe("navigation", () => {
+  it("reste permise pour une partie créée avant le réglage, et suit l'organisateur ensuite", () => {
+    const state = game();
+    delete state.navigation;
+    expect([playerView(state, null).navigation, adminView(state).navigation]).toEqual([true, true]);
+    play(state, { type: "setNavigation", allowed: false });
+    expect([playerView(state, null).navigation, adminView(state).navigation]).toEqual([false, false]);
+  });
+});
+
 describe("adminView", () => {
   it("montre tout : bonnes réponses, décomptes, joueurs", () => {
     const state = play(game(), answer(0, "q1abcd", 1), answer(1, "q1abcd", 1), answer(1, "q2abcd", 2));
@@ -172,6 +183,7 @@ describe("adminView", () => {
       title: "Rallye",
       started: true,
       leaderboardOpen: false,
+      navigation: true,
       questions: [
         { id: "q1abcd", text: "Un", kind: "quiz", answers: ["A", "B"], correct: 1, shuffle: false, place: "", closed: false, revealed: false, counts: [0, 2], answered: 2 },
         { id: "q2abcd", text: "Deux", kind: "quiz", answers: ["A", "B", "C"], correct: 0, shuffle: true, place: "Sous l'escalier", closed: false, revealed: false, counts: [0, 0, 1], answered: 1 },

@@ -45,6 +45,7 @@ describe("createGame", () => {
       answers: [],
       banned: [],
       leaderboardOpen: false,
+      navigation: true,
     });
   });
 
@@ -81,6 +82,30 @@ describe("setTitle", () => {
 
   it("refuse une fois la partie démarrée", () => {
     expect(error(started(), { type: "setTitle", title: "Autre" })).toBe("started");
+  });
+});
+
+describe("setNavigation", () => {
+  it("coupe puis rétablit la navigation, avant comme après le démarrage", () => {
+    const state = draft();
+    expect(state.navigation).toBe(true);
+    expect(applyMessage(state, { type: "setNavigation", allowed: false })).toEqual({ ok: true, revealed: [] });
+    expect(state.navigation).toBe(false);
+    const running = started();
+    expect(error(running, { type: "setNavigation", allowed: false })).toBe("ok");
+    expect(running.navigation).toBe(false);
+    expect(error(running, { type: "setNavigation", allowed: true })).toBe("ok");
+    expect(running.navigation).toBe(true);
+  });
+
+  it("refuse une valeur qui n'est pas un booléen", () => {
+    const state = draft();
+    expect(error(state, { type: "setNavigation", allowed: "non" as unknown as boolean })).toBe("invalid");
+    expect(state.navigation).toBe(true);
+  });
+
+  it("est un message d'organisateur", () => {
+    expect(isAdminMessage({ type: "setNavigation", allowed: false })).toBe(true);
   });
 });
 

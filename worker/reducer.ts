@@ -15,7 +15,7 @@ const fail = (error: ErrorCode): Result => ({ ok: false, error });
 export function createGame(code: string, title: string): GameState | null {
   const cleaned = clean(title, LIMITS.title);
   if (cleaned === null) return null;
-  return { code, title: cleaned, started: false, questions: [], players: [], answers: [], banned: [], leaderboardOpen: false };
+  return { code, title: cleaned, started: false, questions: [], players: [], answers: [], banned: [], leaderboardOpen: false, navigation: true };
 }
 
 export function isAdminMessage(msg: ClientMessage): boolean {
@@ -85,6 +85,11 @@ export function applyMessage(state: GameState, msg: ClientMessage): Result {
       const title = clean(msg.title, LIMITS.title);
       if (title === null) return fail("invalid");
       state.title = title;
+      return ok();
+    }
+    case "setNavigation": {
+      if (typeof msg.allowed !== "boolean") return fail("invalid");
+      state.navigation = msg.allowed;
       return ok();
     }
     case "addQuestion": {

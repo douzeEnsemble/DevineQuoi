@@ -59,6 +59,7 @@ export function playerView(state: GameState, playerId: string | null): PlayerVie
     score: me ? { points: points(state, me.id), total: scored } : null,
     questions: state.started ? state.questions.map((question) => playerQuestion(state, question, playerId)) : [],
     leaderboard: state.leaderboardOpen ? leaderboard(state) : null,
+    navigation: state.navigation !== false,
   };
 }
 
@@ -68,6 +69,7 @@ export function adminView(state: GameState): AdminView {
     title: state.title,
     started: state.started,
     leaderboardOpen: state.leaderboardOpen,
+    navigation: state.navigation !== false,
     questions: state.questions.map((question) => {
       const tally = counts(state, question);
       return {
