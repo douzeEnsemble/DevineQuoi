@@ -32,22 +32,35 @@ export function mountHome(root: HTMLElement, { navigate }: Pick<Deps, "navigate"
     navigate(routeHash({ name: "admin", code: result.game.code, token: result.game.adminToken }));
   });
 
-  const code = h("input", { id: "game-code", type: "text", maxlength: "10", required: true, autocapitalize: "characters", autocomplete: "off" });
-  const joinForm = h("form", { class: "inline-form" }, h("label", { for: "game-code" }, "Code de la partie"), code, h("button", { type: "submit", class: "btn" }, "Rejoindre"));
+  const code = h("input", { id: "game-code", type: "text", maxlength: "10", required: true, autocapitalize: "characters", autocomplete: "off", placeholder: "Ex. K7M2QX" });
+  const codeError = h("p", { class: "error", role: "alert" });
+  // Le message est entre le champ et le bouton : il se voit sans défiler, à côté du champ en cause.
+  const joinForm = h("form", { class: "inline-form" }, h("label", { for: "game-code" }, "Code de la partie"), code, codeError, h("button", { type: "submit", class: "btn" }, "Rejoindre"));
+  code.addEventListener("input", () => {
+    code.removeAttribute("aria-invalid");
+    codeError.textContent = "";
+  });
   joinForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const value = code.value.trim();
-    if (/^[A-Za-z0-9]{4,10}$/.test(value)) navigate(routeHash({ name: "game", code: value.toUpperCase() }));
+    if (/^[A-Za-z0-9]{4,10}$/.test(value)) {
+      codeError.textContent = "";
+      navigate(routeHash({ name: "game", code: value.toUpperCase() }));
+    } else {
+      codeError.textContent = "Ce code n'est pas valide : 4 à 10 lettres ou chiffres, sans espace ni signe.";
+      code.setAttribute("aria-invalid", "true");
+      code.focus();
+    }
   });
 
   const owned = ownedGames();
   const played = playedGames();
   replaceChildren(
     root,
-    h("h1", {}, "DevineQuoi"),
-    h("p", { class: "lead" }, "Un quiz d'objets : un QR code par objet, une réponse maintenant, le résultat plus tard."),
+    h("h1", {}, "Réponds maintenant, découvre plus tard"),
+    h("p", { class: "lead" }, "Un quiz d'objets : un QR code par objet, et le résultat arrive au dévoilement."),
     h("section", { class: "card" }, h("h2", {}, "Organiser une partie"), createForm, error),
-    h("section", { class: "card" }, h("h2", {}, "Rejoindre une partie"), h("p", { class: "hint" }, "Le plus simple : scanne le QR code d'un objet."), joinForm),
+    h("section", { class: "card" }, h("h2", {}, "Rejoindre une partie"), h("p", { class: "hint" }, "Le plus simple : scanne le QR code d'un objet. Sinon, tape le code de la partie (4 à 10 lettres ou chiffres)."), joinForm),
     owned.length > 0 &&
       h(
         "section",
