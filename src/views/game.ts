@@ -1,17 +1,48 @@
-import type { PlayerQuestion } from "../../shared/types";
+import type { LeaderboardEntry, PlayerQuestion } from "../../shared/types";
 import { notifyPanel } from "../components/notifyPanel";
 import { h } from "../lib/dom";
+import { fr } from "../lib/typo";
+import { ordinal, ranked } from "../lib/rank";
+import type { Child } from "../lib/dom";
 import { enableNotifications } from "../lib/push";
 import { browserPushDeps } from "../lib/pushBrowser";
 import { routeHash } from "../lib/route";
 import type { Deps } from "./deps";
 import { mountPlayerPage } from "./playerPage";
-import { nextQuestion } from "./question";
 
+// Une fois dévoilée, la ligne dit mon bilan : on ne rouvre pas chaque question pour le savoir.
 function status(question: PlayerQuestion): string {
-  if (question.revealed) return "Résultat dévoilé";
+  if (question.revealed) {
+    const { result, choice } = question;
+    if (!result) return "Résultat dévoilé";
+    if (choice === null) return "Pas répondu";
+    if (result.correct === null) return "Résultat du sondage";
+    return choice === result.correct ? "Réussie" : "Ratée";
+  }
   if (question.choice !== null) return "Répondu";
-  return question.closed ? "Réponses closes" : "À répondre";
+  return question.closed ? "Réponses fermées" : "À répondre";
+}
+
+// Le bilan reprend en petit la grammaire du tampon : plein pour réussi, en pointillés pour raté.
+function statusClass(question: PlayerQuestion): string {
+  const text = status(question);
+  return text === "Réussie" ? " badge-won" : text === "Ratée" ? " badge-missed" : "";
+}
+
+// Ma place, dite en toutes lettres, et ma ligne marquée « (toi) » : le classement affiche
+// le nom retenu par le serveur, qui peut différer de celui qu'on a saisi.
+// Les égalités ne sont pas départagées : « 2e ex æquo », pas une place tirée de l'ordre alphabétique.
+export function rankLine(leaderboard: LeaderboardEntry[], me: string | null): Child {
+  const mine = ranked(leaderboard).find(({ entry }) => entry.name === me);
+  if (!mine) return null;
+  // Même grammaire que le tampon du verdict : le rang a la présence d'un résultat.
+  // Plein pour le sommet du classement, en simple contour pour les autres places.
+  // L'ordinal garde sa minuscule (« 1er », pas « 1ER ») : le suffixe sort des capitales du tampon.
+  const [, number, suffix, rest] = /^(\d+)(er|e)(.*)$/.exec(ordinal(mine))!;
+  const stamp = h("p", { class: `stamp stamp-big${mine.rank === 1 ? " stamp-won" : ""}` }, `Tu es ${number}`, h("sup", {}, suffix), ` sur ${leaderboard.length}`);
+  // L'égalité se dit à côté du tampon, avec les noms : « à égalité sur 4 » se lisait mal dans le tampon.
+  const others = ranked(leaderboard).filter((row) => row.rank === mine.rank && row.entry.name !== me).map((row) => row.entry.name);
+  return h("div", {}, stamp, rest !== "" && h("p", { class: "hint" }, `À égalité avec ${others.join(", ")}.`));
 }
 
 // Vue d'ensemble de la partie pour un joueur : parcours des questions dans
@@ -24,17 +55,29 @@ export function mountGame(root: HTMLElement, code: string, deps: Deps): () => vo
     key: (view) => JSON.stringify(view),
     body: (view, { profile }) => {
       if (!view.started) return [h("h1", {}, view.title), h("p", {}, "La partie n'a pas encore commencé. Cette page se mettra à jour toute seule.")];
-      const next = nextQuestion(view);
+      const finished = view.questions.length > 0 && view.questions.every((question) => question.revealed);
+      const answered = view.questions.filter((question) => question.choice !== null).length;
       return [
         h("h1", {}, view.title),
-        view.score && view.score.total > 0 && h("p", { class: "verdict" }, `Ton score : ${view.score.points} sur ${view.score.total}.`),
-        next && h("p", {}, h("a", { class: "btn primary", href: routeHash({ name: "question", code, questionId: next.id }) }, "Question suivante")),
+        h("p", { class: "hint" }, `Code de la partie : ${code} · ${answered} question${answered > 1 ? "s" : ""} répondue${answered > 1 ? "s" : ""} sur ${view.questions.length}`),
+        // Le sommet de la page : le rang, dès que le classement est ouvert.
+        view.leaderboard && rankLine(view.leaderboard, view.me),
+        view.score && view.score.total > 0 && h("p", { class: "verdict" }, `Ton score : ${view.score.points} sur ${view.score.total} quiz.`),
+        finished && h("p", {}, "C'est fini : toutes les questions sont dévoilées. Merci d'avoir joué !"),
+        finished && !view.leaderboard && h("p", { class: "hint" }, "Si l'organisateur ouvre le classement, il s'affichera ici : garde cette page."),
         h("h2", {}, "Les questions"),
         h(
           "ol",
           { class: "plain-list" },
-          ...view.questions.map((question) =>
-            h("li", {}, h("a", { href: routeHash({ name: "question", code, questionId: question.id }) }, question.text), " ", h("span", { class: "badge" }, status(question))),
+          ...view.questions.map((question, index) =>
+            h(
+              "li",
+              { class: "row" },
+              // Le même numéro que sur le QR code posé près de l'objet.
+              h("a", { href: routeHash({ name: "question", code, questionId: question.id }) }, fr(`Question ${index + 1} · ${question.text}`)),
+              // La première question encore à faire est signalée à la place de « À répondre » : une seule pastille.
+              h("span", { class: "states" }, h("span", { class: `badge${statusClass(question)}` }, status(question))),
+            ),
           ),
         ),
         view.leaderboard &&
@@ -42,9 +85,10 @@ export function mountGame(root: HTMLElement, code: string, deps: Deps): () => vo
             "section",
             {},
             h("h2", {}, "Classement"),
-            h("ol", {}, ...view.leaderboard.map((entry) => h("li", {}, `${entry.name} : ${entry.points}`))),
+            h("p", { class: "hint" }, "Un point par bonne réponse à un quiz dévoilé ; les sondages ne comptent pas."),
+            h("ul", { class: "plain-list ranking" }, ...ranked(view.leaderboard).map((row) => h("li", { class: row.entry.name === view.me ? "is-me" : "" }, `${ordinal(row)} · ${row.entry.name} : ${row.entry.points}${row.entry.name === view.me ? " (toi)" : ""}`))),
           ),
-        view.me !== null && notifyPanel(code, () => enableNotifications(browserPushDeps(code, profile.id))),
+        view.me !== null && !finished && notifyPanel(code, () => enableNotifications(browserPushDeps(code, profile.id))),
       ];
     },
   });

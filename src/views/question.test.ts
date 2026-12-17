@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addProfile, currentProfile } from "../lib/profiles";
 import { fakeConnection } from "../test/fakeConnection";
 import { playerQuestion, playerView } from "../test/factories";
-import { mountQuestion, nextQuestion } from "./question";
+import { seenResults } from "../lib/memo";
+import { ANSWER_CONFIRM_DELAY_MS, DOUBLE_TAP_MS, SEND_TIMEOUT_MS, mountQuestion, nextQuestion } from "./question";
 
 let root: HTMLElement;
 let connection: ReturnType<typeof fakeConnection>;
@@ -17,6 +18,8 @@ beforeEach(() => {
   addProfile("Léa");
   mountQuestion(root, "ABC123", "q1abcd9z", { navigate: vi.fn(), connect: () => connection });
 });
+
+afterEach(() => vi.useRealTimers());
 
 const text = () => root.querySelector(".page-body")!.textContent;
 const links = () => Array.from(root.querySelectorAll(".page-body a")).map((a) => [a.textContent, a.getAttribute("href")]);
@@ -39,10 +42,21 @@ describe("avant le démarrage et question inconnue", () => {
 });
 
 describe("répondre", () => {
+  it("dit « Choisis une réponse. » sous la liste, dans la page, et l'efface au choix", () => {
+    connection.emitView(playerView());
+    const form = root.querySelector("form")!;
+    expect(form.hasAttribute("novalidate")).toBe(true);
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(form.querySelector(".error")!.textContent).toBe("Choisis une réponse.");
+    expect(connection.send).not.toHaveBeenCalled();
+    form.dispatchEvent(new Event("change"));
+    expect(form.querySelector(".error")!.textContent).toBe("");
+  });
+
   it("propose les réponses, sans en présélectionner, et prévient que c'est définitif", () => {
     connection.emitView(playerView());
-    expect(root.querySelector(".kicker")!.textContent).toBe("Rallye");
-    expect(root.querySelector("h1")!.textContent).toBe("Que voit-on ?");
+    expect(root.querySelector(".page-body > .hint")!.textContent).toBe("Question 1 sur 1 · Rallye");
+    expect(root.querySelector("h1")!.textContent).toBe("Que voit-on\u202f?");
     expect(document.title).toBe("Que voit-on ? · DevineQuoi");
     const radios = Array.from(root.querySelectorAll<HTMLInputElement>("input[type=radio]"));
     expect(radios.map((r) => r.value)).toEqual(["0", "1", "2"]);
@@ -50,16 +64,22 @@ describe("répondre", () => {
     expect(Array.from(root.querySelectorAll("label.choice")).map((l) => l.textContent)).toEqual(["Un chat", "Un chien", "Un lapin"]);
     expect(root.querySelector("legend")!.textContent).toBe("Choisis ta réponse");
     expect(root.querySelector("form button")!.textContent).toBe("Valider ma réponse");
-    expect(root.querySelector("form .hint")!.textContent).toBe("Tu ne pourras plus la changer.");
+    expect(root.querySelector("form .hint")!.textContent).toBe("Tu ne pourras plus la changer. Le résultat sera dévoilé plus tard par l'organisateur.");
   });
 
   it("envoie la réponse choisie et bloque le bouton en attendant le serveur", () => {
+    vi.useFakeTimers();
     connection.emitView(playerView());
     const radios = root.querySelectorAll<HTMLInputElement>("input[type=radio]");
     radios[2].checked = true;
     const event = new Event("submit", { cancelable: true });
     root.querySelector("form")!.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
+    // Premier appui : on demande confirmation, rien n'est envoyé.
+    expect(connection.send).not.toHaveBeenCalled();
+    expect(root.querySelector("form button")!.textContent).toBe("Confirmer : « Un lapin »");
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
+    root.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
     expect(connection.send).toHaveBeenCalledExactlyOnceWith({ type: "answer", playerId: currentProfile()!.id, questionId: "q1abcd9z", choice: 2 });
     expect(root.querySelector<HTMLButtonElement>("form button")!.disabled).toBe(true);
   });
@@ -71,6 +91,115 @@ describe("répondre", () => {
     expect(root.querySelector<HTMLButtonElement>("form button")!.disabled).toBe(false);
   });
 
+  it("laisse passer le téléphone à un autre joueur depuis le billet", () => {
+    connection.emitView(playerView({ questions: [playerQuestion({ choice: 0 })] }));
+    const switcher = root.querySelector<HTMLDetailsElement>("details.switcher")!;
+    expect(switcher.open).toBe(false);
+    root.querySelector<HTMLButtonElement>(".ticket button")!.click();
+    expect(switcher.open).toBe(true);
+    expect(document.activeElement).toBe(switcher.querySelector("summary"));
+    switcher.remove();
+    expect(() => root.querySelector<HTMLButtonElement>(".ticket button")!.click()).not.toThrow();
+  });
+
+  it("remplace le message « Confirmation expirée » dès qu'on arme de nouveau", () => {
+    vi.useFakeTimers();
+    connection.emitView(playerView());
+    const form = root.querySelector("form")!;
+    root.querySelectorAll<HTMLInputElement>("input[type=radio]")[0].checked = true;
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    vi.advanceTimersByTime(ANSWER_CONFIRM_DELAY_MS);
+    expect(document.getElementById("status")!.textContent).toContain("Confirmation expirée");
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    const status = document.getElementById("status")!;
+    expect(status.textContent).toBe("Appuie de nouveau pour confirmer ta réponse : Un chat.");
+    expect(status.classList.contains("quiet")).toBe(true);
+  });
+
+  it("ignore un double appui réflexe et montre le décompte sur le bouton armé", () => {
+    vi.useFakeTimers();
+    connection.emitView(playerView());
+    const form = root.querySelector("form")!;
+    const button = form.querySelector("button")!;
+    root.querySelectorAll<HTMLInputElement>("input[type=radio]")[0].checked = true;
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(button.classList.contains("is-armed")).toBe(true);
+    expect(button.style.getPropertyValue("--delay")).toBe(`${ANSWER_CONFIRM_DELAY_MS}ms`);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS - 1);
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(connection.send).not.toHaveBeenCalled();
+    expect(button.textContent).toBe("Confirmer : « Un chat »");
+    // Le double appui relance le décompte : le bouton est encore armé là où l'ancien délai aurait expiré.
+    vi.advanceTimersByTime(ANSWER_CONFIRM_DELAY_MS - DOUBLE_TAP_MS);
+    expect(button.classList.contains("is-armed")).toBe(true);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
+    expect(button.classList.contains("is-armed")).toBe(false);
+  });
+
+  it("dit « Envoi… » après la confirmation, et rend la main si le serveur ne répond pas", () => {
+    vi.useFakeTimers();
+    connection.emitView(playerView());
+    const form = root.querySelector("form")!;
+    const button = form.querySelector("button")!;
+    root.querySelectorAll<HTMLInputElement>("input[type=radio]")[0].checked = true;
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(button.textContent).toBe("Envoi de ta réponse…");
+    expect(button.disabled).toBe(true);
+    expect(button.classList.contains("is-armed")).toBe(false);
+    vi.advanceTimersByTime(SEND_TIMEOUT_MS);
+    expect(button.disabled).toBe(false);
+    expect(button.textContent).toBe("Valider ma réponse");
+    expect(document.getElementById("status")!.textContent).toBe("Ta réponse n'a pas reçu de confirmation : vérifie ta connexion, puis valide de nouveau.");
+  });
+
+  it("ne dit rien si la page a déjà changé (réponse reçue) quand le délai d'envoi passe", () => {
+    vi.useFakeTimers();
+    connection.emitView(playerView());
+    const form = root.querySelector("form")!;
+    root.querySelectorAll<HTMLInputElement>("input[type=radio]")[0].checked = true;
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    connection.emitView(playerView({ questions: [playerQuestion({ choice: 0 })] }));
+    vi.advanceTimersByTime(SEND_TIMEOUT_MS);
+    expect(document.getElementById("status")!.textContent).not.toContain("confirmation");
+  });
+
+  it("redemande confirmation si on change de réponse ou si on attend trop", () => {
+    vi.useFakeTimers();
+    connection.emitView(playerView());
+    const form = root.querySelector("form")!;
+    const button = form.querySelector("button")!;
+    const radios = root.querySelectorAll<HTMLInputElement>("input[type=radio]");
+    radios[0].checked = true;
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(button.textContent).toBe("Confirmer : « Un chat »");
+    radios[1].checked = true;
+    form.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(button.textContent).toBe("Valider ma réponse");
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(button.textContent).toBe("Confirmer : « Un chien »");
+    vi.advanceTimersByTime(ANSWER_CONFIRM_DELAY_MS);
+    expect(button.textContent).toBe("Valider ma réponse");
+    // Le retour du bouton à son libellé d'origine est dit, pas silencieux.
+    expect(document.getElementById("status")!.textContent).toBe("Confirmation expirée : valide de nouveau pour envoyer ta réponse.");
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(connection.send).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it("ne propose pas la question suivante avant d'avoir répondu", () => {
+    connection.emitView(playerView({ questions: [playerQuestion(), playerQuestion({ id: "q2abcdef" })] }));
+    expect(links()).toEqual([["Toutes les questions", "#/p/ABC123"]]);
+  });
+
+  it("dit où on en est dans la partie", () => {
+    connection.emitView(playerView({ questions: [playerQuestion({ id: "q0abcdef", choice: 0 }), playerQuestion(), playerQuestion({ id: "q2abcdef" })] }));
+    expect(root.querySelector(".page-body > .hint")!.textContent).toBe("Question 2 sur 3 · Rallye");
+  });
+
   it("garde la sélection quand un autre joueur répond", () => {
     connection.emitView(playerView());
     const radios = root.querySelectorAll<HTMLInputElement>("input[type=radio]");
@@ -79,9 +208,9 @@ describe("répondre", () => {
     expect(root.querySelectorAll<HTMLInputElement>("input[type=radio]")[1].checked).toBe(true);
   });
 
-  it("dit que les réponses sont closes", () => {
+  it("dit que les réponses sont fermées", () => {
     connection.emitView(playerView({ questions: [playerQuestion({ closed: true })] }));
-    expect(text()).toContain("Les réponses à cette question sont closes.");
+    expect(text()).toContain("Les réponses à cette question sont fermées.");
     expect(root.querySelector(".page-body form")).toBeNull();
   });
 });
@@ -90,8 +219,9 @@ describe("après ma réponse", () => {
   it("rappelle ma réponse, le « comme toi » et le report du résultat", () => {
     connection.emitView(playerView({ questions: [playerQuestion({ choice: 1, agree: { count: 3, total: 8 } })] }));
     expect(root.querySelector(".verdict")!.textContent).toBe("Ta réponse : Un chien");
-    expect(text()).toContain("38 % des joueurs ont répondu comme toi (3 sur 8, toi compris).");
-    expect(text()).toContain("Le résultat sera dévoilé plus tard par l'organisateur.");
+    expect(text()).toContain("38 % des joueurs ont répondu comme toi (3 sur 8, tu comptes dedans).");
+    expect(root.querySelector(".stamp")!.textContent).toBe("Réponse enregistrée");
+    expect(text()).toContain("Rendez-vous quand l'organisateur montrera les résultats. Tu as répondu à 1 question sur 1.");
     expect(root.querySelector(".notify button")!.textContent).toBe("Me prévenir des résultats");
     expect(root.querySelector(".page-body form")).toBeNull();
   });
@@ -103,9 +233,15 @@ describe("après ma réponse", () => {
     expect(document.getElementById("status")!.textContent).toContain("Ce navigateur ne permet pas les notifications");
   });
 
-  it("dit qu'il n'y a pas encore de quoi comparer", () => {
+  it("ne parle pas de comparaison tant qu'il n'y a pas de quoi comparer", () => {
     connection.emitView(playerView({ questions: [playerQuestion({ choice: 0, agree: null })] }));
-    expect(text()).toContain("Pas encore assez de réponses pour comparer.");
+    expect(text()).not.toContain("comme toi");
+    expect(text()).not.toContain("Pas encore assez");
+  });
+
+  it("compte les questions déjà répondues, au pluriel", () => {
+    connection.emitView(playerView({ questions: [playerQuestion({ choice: 0 }), playerQuestion({ id: "q2abcdef", choice: 1 }), playerQuestion({ id: "q3abcdef" })] }));
+    expect(text()).toContain("Tu as répondu à 2 questions sur 3.");
   });
 
   it("met à jour le pourcentage quand d'autres répondent", () => {
@@ -120,7 +256,9 @@ describe("après le dévoilement", () => {
 
   it("félicite une bonne réponse et montre la répartition", () => {
     connection.emitView(playerView({ questions: [playerQuestion({ revealed: true, closed: true, choice: 1, result })] }));
-    expect(root.querySelector(".verdict")!.textContent).toBe("Bonne réponse !");
+    expect(root.querySelector(".stamp-big")!.textContent).toBe("Bonne réponse");
+    expect(root.querySelector(".stamp-big")!.className).toBe("stamp stamp-big stamp-won");
+    expect(root.querySelector(".verdict")).toBeNull();
     const items = Array.from(root.querySelectorAll(".results li"));
     expect(items).toHaveLength(3);
     expect(items[1].className).toBe("result is-correct is-mine");
@@ -129,20 +267,69 @@ describe("après le dévoilement", () => {
 
   it("dit la bonne réponse après une erreur", () => {
     connection.emitView(playerView({ questions: [playerQuestion({ revealed: true, closed: true, choice: 0, result })] }));
-    expect(root.querySelector(".verdict")!.textContent).toBe("Raté : la bonne réponse était « Un chien ».");
+    expect(root.querySelector(".stamp-big")!.textContent).toBe("Raté");
+    expect(root.querySelector(".stamp-big")!.className).toBe("stamp stamp-big stamp-missed");
+    expect(root.querySelector(".verdict")!.textContent).toBe("Pas cette fois : c'était « Un chien ».");
     expect(root.querySelector(".is-mine")!.textContent).toContain("Un chat");
   });
 
   it("remercie pour un sondage", () => {
     connection.emitView(playerView({ questions: [playerQuestion({ kind: "poll", revealed: true, closed: true, choice: 2, result: { counts: [1, 1, 2], correct: null } })] }));
-    expect(root.querySelector(".verdict")!.textContent).toBe("Merci d'avoir répondu !");
+    expect(root.querySelector(".stamp")!.textContent).toBe("Merci d'avoir répondu");
+    expect(root.querySelector(".stamp-big")).toBeNull();
+    expect(root.querySelector(".verdict")).toBeNull();
     expect(root.querySelector(".is-correct")).toBeNull();
   });
 
   it("dit qu'on n'a pas répondu", () => {
     connection.emitView(playerView({ questions: [playerQuestion({ revealed: true, closed: true, choice: null, result })] }));
-    expect(root.querySelector(".verdict")!.textContent).toBe("Tu n'as pas répondu à cette question.");
+    expect(root.querySelector(".stamp")!.textContent).toBe("Pas de réponse");
+    expect(root.querySelector(".stamp-big")).toBeNull();
+    expect(root.querySelector(".verdict")).toBeNull();
     expect(root.querySelector(".is-mine")).toBeNull();
+  });
+});
+
+describe("bandeau de résultat dévoilé", () => {
+  const revealedOther = (id: string, text: string) => playerQuestion({ id, text, revealed: true, closed: true, choice: 0, result: { counts: [1, 0, 0], correct: 0 } });
+  const banner = () => root.querySelector(".banner");
+
+  it("n'affiche rien quand aucun autre résultat n'est dévoilé", () => {
+    connection.emitView(playerView());
+    expect(banner()).toBeNull();
+    expect(root.querySelector(".banner-slot")!.childElementCount).toBe(0);
+  });
+
+  it("signale un autre résultat dévoilé, avec le lien pour le voir", () => {
+    connection.emitView(playerView({ questions: [playerQuestion(), revealedOther("q2abcdef", "Autre ?")] }));
+    expect(banner()!.textContent).toBe("Résultat dévoiléAutre\u202f?");
+    expect(banner()!.tagName).toBe("A");
+    expect(banner()!.getAttribute("href")).toBe("#/q/ABC123/q2abcdef");
+  });
+
+  it("regroupe plusieurs résultats et renvoie à la liste", () => {
+    connection.emitView(playerView({ questions: [playerQuestion(), revealedOther("q2abcdef", "A ?"), revealedOther("q3abcdef", "B ?")] }));
+    expect(banner()!.textContent).toBe("2 résultats dévoilésVoir la liste");
+    expect(banner()!.getAttribute("href")).toBe("#/p/ABC123");
+  });
+
+  it("apparaît sans effacer la réponse en cours de choix", () => {
+    connection.emitView(playerView());
+    root.querySelectorAll<HTMLInputElement>("input[type=radio]")[1].checked = true;
+    connection.emitView(playerView({ questions: [playerQuestion(), revealedOther("q2abcdef", "Autre ?")] }));
+    expect(banner()).not.toBeNull();
+    expect(root.querySelectorAll<HTMLInputElement>("input[type=radio]")[1].checked).toBe(true);
+  });
+
+  it("disparaît une fois ce résultat regardé, et ne signale pas la question affichée", () => {
+    connection.emitView(playerView({ questions: [revealedOther("q1abcd9z", "Celle-ci ?")] }));
+    expect(banner()).toBeNull();
+    expect(seenResults("ABC123")).toEqual(["q1abcd9z"]);
+    connection.emitView(playerView({ questions: [playerQuestion({ id: "q1abcd9z" }), revealedOther("q2abcdef", "Autre ?")] }));
+    expect(banner()).not.toBeNull();
+    localStorage.setItem("dq:seen:ABC123", '["q2abcdef"]');
+    connection.emitView(playerView({ questions: [playerQuestion({ id: "q1abcd9z" }), revealedOther("q2abcdef", "Autre ?"), playerQuestion({ id: "q9abcdef" })] }));
+    expect(banner()).toBeNull();
   });
 });
 
@@ -192,17 +379,17 @@ describe("structure", () => {
   it("a une structure exacte à chaque étape", () => {
     const other = playerQuestion({ id: "q2abcd9z", text: "Autre" });
     connection.emitView(playerView({ started: false, questions: [] }));
-    expect(html()).toMatchInlineSnapshot(`"<div class="page-body"><h1>Rallye</h1><p>La partie n'a pas encore commencé. Cette page se mettra à jour toute seule.</p><a href="#/p/ABC123">Voir la partie</a></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Tu joues en tant que Léa</summary><form class="inline-form"><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" required="" autocomplete="nickname"><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
+    expect(html()).toMatchInlineSnapshot(`"<p class="warning" role="status"></p><div class="page-body"><h1>Rallye</h1><p>La partie n'a pas encore commencé. Cette page se mettra à jour toute seule.</p><a href="#/p/ABC123">Voir la partie</a></div><div class="banner-slot"></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Changer de joueur (tu es Léa)</summary><form class="inline-form" novalidate=""><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
     connection.emitView(playerView({ questions: [other] }));
-    expect(html()).toMatchInlineSnapshot(`"<div class="page-body"><h1>Question introuvable</h1><p>Cette question n'existe pas dans cette partie.</p><a href="#/p/ABC123">Voir toutes les questions</a></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Tu joues en tant que Léa</summary><form class="inline-form"><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" required="" autocomplete="nickname"><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
+    expect(html()).toMatchInlineSnapshot(`"<p class="warning" role="status"></p><div class="page-body"><h1>Question introuvable</h1><p>Cette question n'existe pas dans cette partie.</p><a href="#/p/ABC123">Voir toutes les questions</a></div><div class="banner-slot"></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Changer de joueur (tu es Léa)</summary><form class="inline-form" novalidate=""><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
     connection.emitView(playerView({ questions: [playerQuestion(), other] }));
-    expect(html()).toMatchInlineSnapshot(`"<div class="page-body"><p class="kicker">Rallye</p><h1>Que voit-on ?</h1><form><fieldset><legend class="visually-hidden">Choisis ta réponse</legend><label class="choice"><input type="radio" name="choice" value="0" required=""><span>Un chat</span></label><label class="choice"><input type="radio" name="choice" value="1" required=""><span>Un chien</span></label><label class="choice"><input type="radio" name="choice" value="2" required=""><span>Un lapin</span></label></fieldset><button type="submit" class="btn primary">Valider ma réponse</button><p class="hint">Tu ne pourras plus la changer.</p></form><p class="nav-links"><a class="btn primary" href="#/q/ABC123/q2abcd9z">Question suivante</a><a href="#/p/ABC123">Toutes les questions</a></p></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Tu joues en tant que Léa</summary><form class="inline-form"><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" required="" autocomplete="nickname"><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
+    expect(html()).toMatchInlineSnapshot(`"<p class="warning" role="status"></p><div class="page-body"><h1 class="question-title">Que voit-on ?</h1><p class="hint">Question 1 sur 2 · Rallye</p><form novalidate=""><fieldset class="choices"><legend class="visually-hidden">Choisis ta réponse</legend><label class="choice"><input type="radio" name="choice" value="0" required=""><span>Un chat</span></label><label class="choice"><input type="radio" name="choice" value="1" required=""><span>Un chien</span></label><label class="choice"><input type="radio" name="choice" value="2" required=""><span>Un lapin</span></label></fieldset><p class="error" role="alert"></p><button type="submit" class="btn primary">Valider ma réponse</button><p class="hint">Tu ne pourras plus la changer. Le résultat sera dévoilé plus tard par l'organisateur.</p></form><p class="nav-links"><a href="#/p/ABC123">Toutes les questions</a></p></div><div class="banner-slot"></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Changer de joueur (tu es Léa)</summary><form class="inline-form" novalidate=""><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
     connection.emitView(playerView({ questions: [playerQuestion({ closed: true })] }));
-    expect(html()).toMatchInlineSnapshot(`"<div class="page-body"><p class="kicker">Rallye</p><h1>Que voit-on ?</h1><p>Les réponses à cette question sont closes.</p><p class="nav-links"><a href="#/p/ABC123">Toutes les questions</a></p></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Tu joues en tant que Léa</summary><form class="inline-form"><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" required="" autocomplete="nickname"><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
+    expect(html()).toMatchInlineSnapshot(`"<p class="warning" role="status"></p><div class="page-body"><h1 class="question-title">Que voit-on ?</h1><p class="hint">Question 1 sur 1 · Rallye</p><p>Les réponses à cette question sont fermées.</p><p class="nav-links"><a href="#/p/ABC123">Toutes les questions</a></p></div><div class="banner-slot"></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Changer de joueur (tu es Léa)</summary><form class="inline-form" novalidate=""><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
     connection.emitView(playerView({ questions: [playerQuestion({ choice: 1, agree: { count: 1, total: 2 } }), other] }));
-    expect(html()).toMatchInlineSnapshot(`"<div class="page-body"><p class="kicker">Rallye</p><h1>Que voit-on ?</h1><p class="verdict">Ta réponse : Un chien</p><p>50 % des joueurs ont répondu comme toi (1 sur 2, toi compris).</p><p>Le résultat sera dévoilé plus tard par l'organisateur.</p><div class="notify"><button type="button" class="btn">Me prévenir des résultats</button><p class="hint">Les notifications ne concernent que ce jeu.</p></div><p class="nav-links"><a class="btn primary" href="#/q/ABC123/q2abcd9z">Question suivante</a><a href="#/p/ABC123">Toutes les questions</a></p></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Tu joues en tant que Léa</summary><form class="inline-form"><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" required="" autocomplete="nickname"><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
+    expect(html()).toMatchInlineSnapshot(`"<p class="warning" role="status"></p><div class="page-body"><h1 class="question-title">Que voit-on ?</h1><p class="hint">Question 1 sur 2 · Rallye</p><section class="ticket"><p class="stamp">Réponse enregistrée</p><p class="verdict">Ta réponse : Un chien</p><p>50 % des joueurs ont répondu comme toi (1 sur 2, tu comptes dedans).</p><p>Rendez-vous quand l'organisateur montrera les résultats. Tu as répondu à 1 question sur 2.</p><p><button type="button" class="link-button">Passer le téléphone à un autre joueur</button></p></section><div class="notify"><button type="button" class="btn">Me prévenir des résultats</button><p class="hint">Les notifications ne concernent que cette partie.</p></div><p class="nav-links"><a class="btn" href="#/q/ABC123/q2abcd9z">Question suivante</a><a href="#/p/ABC123">Toutes les questions</a></p></div><div class="banner-slot"></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Changer de joueur (tu es Léa)</summary><form class="inline-form" novalidate=""><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
     connection.emitView(playerView({ questions: [playerQuestion({ choice: 1, revealed: true, closed: true, result: { counts: [1, 1, 0], correct: 1 } })] }));
-    expect(html()).toMatchInlineSnapshot(`"<div class="page-body"><p class="kicker">Rallye</p><h1>Que voit-on ?</h1><p class="verdict">Bonne réponse !</p><ul class="results"><li class="result"><span class="result-label">Un chat</span><span class="result-bar" style="--w:50%" aria-hidden="true"></span><span class="result-count">1 (50 %)</span></li><li class="result is-correct is-mine"><span class="result-label">Un chien</span><span class="badge">✓ Bonne réponse</span><span class="badge">Ta réponse</span><span class="result-bar" style="--w:50%" aria-hidden="true"></span><span class="result-count">1 (50 %)</span></li><li class="result"><span class="result-label">Un lapin</span><span class="result-bar" style="--w:0%" aria-hidden="true"></span><span class="result-count">0 (0 %)</span></li></ul><p class="nav-links"><a href="#/p/ABC123">Toutes les questions</a></p></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Tu joues en tant que Léa</summary><form class="inline-form"><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" required="" autocomplete="nickname"><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
+    expect(html()).toMatchInlineSnapshot(`"<p class="warning" role="status"></p><div class="page-body"><h1 class="question-title">Que voit-on ?</h1><p class="hint">Question 1 sur 1 · Rallye</p><p class="stamp stamp-big stamp-won">Bonne réponse</p><ul class="results has-correct"><li class="result"><span class="result-label">Un chat</span><span class="result-track" aria-hidden="true"><span class="result-bar" style="--w:50%"></span></span><span class="result-count">1 (50 %)</span></li><li class="result is-correct is-mine"><span class="result-label">Un chien</span><span class="result-tags"><span class="badge">✓ Bonne réponse</span><span class="badge">Ta réponse</span></span><span class="result-track" aria-hidden="true"><span class="result-bar" style="--w:50%"></span></span><span class="result-count">1 (50 %)</span></li><li class="result"><span class="result-label">Un lapin</span><span class="result-track" aria-hidden="true"><span class="result-bar" style="--w:0%"></span></span><span class="result-count">0 (0 %)</span></li></ul><p class="nav-links"><a href="#/p/ABC123">Toutes les questions</a></p></div><div class="banner-slot"></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Changer de joueur (tu es Léa)</summary><form class="inline-form" novalidate=""><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
   });
 
   it("prend le titre de la page et la clé de rendu sur sa propre question", () => {
@@ -228,9 +415,12 @@ describe("réponses mélangées", () => {
   });
 
   it("envoie l'indice d'origine de la réponse choisie, pas sa position", () => {
+    vi.useFakeTimers();
     localStorage.setItem(KEY, "[2,0,1]");
     connection.emitView(shuffled());
     root.querySelectorAll<HTMLInputElement>("input[type=radio]")[0].checked = true;
+    root.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
     root.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
     expect(connection.send).toHaveBeenCalledExactlyOnceWith({ type: "answer", playerId: currentProfile()!.id, questionId: "q1abcd9z", choice: 2 });
   });
