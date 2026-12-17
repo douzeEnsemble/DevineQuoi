@@ -7,8 +7,8 @@ describe("resultList", () => {
     const list = resultList(["Un chat", "Un chien"], [1, 3], { correct: null, mine: null });
     expect(list.outerHTML).toBe(
       '<ul class="results">' +
-        '<li class="result"><span class="result-label">Un chat</span><span class="result-bar" style="--w:25%" aria-hidden="true"></span><span class="result-count">1 (25 %)</span></li>' +
-        '<li class="result"><span class="result-label">Un chien</span><span class="result-bar" style="--w:75%" aria-hidden="true"></span><span class="result-count">3 (75 %)</span></li>' +
+        '<li class="result"><span class="result-label">Un chat</span><span class="result-track" aria-hidden="true"><span class="result-bar" style="--w:25%"></span></span><span class="result-count">1 (25 %)</span></li>' +
+        '<li class="result"><span class="result-label">Un chien</span><span class="result-track" aria-hidden="true"><span class="result-bar" style="--w:75%"></span></span><span class="result-count">3 (75 %)</span></li>' +
         "</ul>",
     );
   });
@@ -41,3 +41,11 @@ describe("ordre d'affichage", () => {
     expect(items.map((item) => item.className)).toEqual(["result is-mine", "result is-correct", "result"]);
   });
 });
+
+describe("résultats : classe has-correct", () => {
+  it("n'est posée que s'il y a une bonne réponse, pour effacer les barres des autres", () => {
+    expect(resultList(["A", "B"], [1, 1], { correct: 0, mine: null }).className).toBe("results has-correct");
+    expect(resultList(["A", "B"], [1, 1], { correct: null, mine: null }).className).toBe("results");
+  });
+});
+

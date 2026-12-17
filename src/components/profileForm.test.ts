@@ -8,7 +8,7 @@ describe("profileForm", () => {
     const input = form.querySelector("input")!;
     expect(form.querySelector("label")!.htmlFor).toBe(input.id);
     expect(form.querySelector("label")!.textContent).toBe("Ton pseudo");
-    expect(input.getAttributeNames().sort()).toEqual(["autocomplete", "id", "maxlength", "required", "type"]);
+    expect(input.getAttributeNames().sort()).toEqual(["autocomplete", "id", "maxlength", "placeholder", "type"]);
     expect(input.getAttribute("maxlength")).toBe("24");
     expect(input.getAttribute("autocomplete")).toBe("nickname");
     expect(form.querySelector("button")!.textContent).toBe("Jouer");
@@ -51,7 +51,29 @@ describe("identifiants des champs", () => {
     const form = profileForm("Ton pseudo", "Jouer", () => {});
     const id = form.querySelector("input")!.id;
     expect(form.outerHTML).toBe(
-      `<form class="inline-form"><label for="${id}">Ton pseudo</label><input id="${id}" type="text" maxlength="24" required="" autocomplete="nickname"><button type="submit" class="btn primary">Jouer</button></form>`,
+      `<form class="inline-form" novalidate=""><label for="${id}">Ton pseudo</label><input id="${id}" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Jouer</button></form>`,
     );
   });
 });
+
+describe("saisie vide", () => {
+  it("explique sous le champ, en français, qu'il faut un pseudo, puis l'efface dès qu'on écrit", () => {
+    const onSubmit = vi.fn();
+    const form = profileForm("Ton pseudo", "Jouer", onSubmit);
+    document.body.replaceChildren(form);
+    const input = form.querySelector("input")!;
+    input.value = "   ";
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(form.querySelector(".error")!.textContent).toBe("Écris un prénom ou un pseudo pour jouer.");
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(input);
+    input.value = "Léa";
+    input.dispatchEvent(new Event("input"));
+    expect(form.querySelector(".error")!.textContent).toBe("");
+    expect(input.hasAttribute("aria-invalid")).toBe(false);
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith("Léa");
+  });
+});
+

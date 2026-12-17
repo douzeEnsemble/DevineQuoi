@@ -14,7 +14,7 @@ export function notifyPanel(code: string, enable: () => Promise<PushOutcome>): H
   }
 
   const button = h("button", { type: "button", class: "btn" }, "Me prévenir des résultats");
-  const note = h("p", { class: "hint" }, "Les notifications ne concernent que ce jeu.");
+  const note = h("p", { class: "hint" }, "Les notifications ne concernent que cette partie.");
   button.addEventListener("click", async () => {
     button.disabled = true;
     const outcome = await enable();
