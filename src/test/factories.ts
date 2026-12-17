@@ -9,7 +9,7 @@ export function playerView(over: Partial<PlayerView> = {}): PlayerView {
 }
 
 export function adminQuestion(over: Partial<AdminQuestion> = {}): AdminQuestion {
-  return { id: "q1abcd9z", text: "Que voit-on ?", kind: "quiz", answers: ["Un chat", "Un chien"], correct: 1, shuffle: false, closed: false, revealed: false, counts: [0, 0], answered: 0, ...over };
+  return { id: "q1abcd9z", text: "Que voit-on ?", kind: "quiz", answers: ["Un chat", "Un chien"], correct: 1, shuffle: false, place: "", closed: false, revealed: false, counts: [0, 0], answered: 0, ...over };
 }
 
 export function adminView(over: Partial<AdminView> = {}): AdminView {

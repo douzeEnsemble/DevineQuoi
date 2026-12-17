@@ -61,6 +61,8 @@ describe("isAdminMessage", () => {
     expect(isAdminMessage({ type: "answer", playerId: P1, questionId: "q", choice: 0 })).toBe(false);
     expect(isAdminMessage({ type: "start" })).toBe(true);
     expect(isAdminMessage({ type: "kickPlayer", name: "a" })).toBe(true);
+    expect(isAdminMessage({ type: "clearAnswers", name: "a" })).toBe(true);
+    expect(isAdminMessage({ type: "moveQuestion", id: "q", direction: "up" })).toBe(true);
   });
 });
 
@@ -91,8 +93,18 @@ describe("addQuestion", () => {
     });
     expect(result.ok).toBe(true);
     expect(state.questions).toEqual([
-      { id: "q1abcd", text: "Quel objet ?", kind: "quiz", answers: ["A", "B"], correct: 0, shuffle: false, closed: false, revealed: false },
+      { id: "q1abcd", text: "Quel objet ?", kind: "quiz", answers: ["A", "B"], correct: 0, shuffle: false, place: "", closed: false, revealed: false },
     ]);
+  });
+
+  it("garde où est l'objet (facultatif, borné), et refuse un lieu trop long", () => {
+    const state = draft();
+    applyMessage(state, { type: "addQuestion", question: quiz("q1abcd", { place: "  Sous  l'escalier " }) });
+    applyMessage(state, { type: "addQuestion", question: quiz("q2abcd", { place: "   " }) });
+    applyMessage(state, { type: "addQuestion", question: quiz("q3abcd") });
+    expect(state.questions.map((question) => question.place)).toEqual(["Sous l'escalier", "", ""]);
+    expect(error(state, { type: "addQuestion", question: quiz("q4abcd", { place: "x".repeat(LIMITS.place + 1) }) })).toBe("invalid");
+    expect(error(state, { type: "addQuestion", question: quiz("q5abcd", { place: 3 as unknown as string }) })).toBe("invalid");
   });
 
   it("garde l'option de mélange, et la prend pour fausse si elle manque ou n'est pas un booléen", () => {
@@ -190,12 +202,75 @@ describe("updateQuestion", () => {
     expect(state.questions.map((question) => question.id)).toEqual(["q1abcd", "q2abcd"]);
   });
 
-  it("refuse une question invalide, inconnue, ou après démarrage", () => {
+  it("refuse une question invalide ou inconnue", () => {
     const state = draft();
     applyMessage(state, { type: "addQuestion", question: quiz("q1abcd") });
     expect(error(state, { type: "updateQuestion", question: quiz("q1abcd", { text: "" }) })).toBe("invalid");
     expect(error(state, { type: "updateQuestion", question: quiz("q9abcd") })).toBe("unknown_question");
-    expect(error(started(), { type: "updateQuestion", question: quiz("q1abcd") })).toBe("started");
+    expect(error(started(), { type: "updateQuestion", question: quiz("q9abcd") })).toBe("unknown_question");
+  });
+
+  it("après démarrage, corrige une question sans réponse ni résultat, en gardant son état fermé", () => {
+    const state = joined();
+    applyMessage(state, { type: "closeQuestion", id: "q1abcd" });
+    expect(error(state, { type: "updateQuestion", question: quiz("q1abcd", { text: "Corrigée" }) })).toBe("ok");
+    expect(state.questions[0]).toMatchObject({ text: "Corrigée", closed: true, revealed: false });
+  });
+
+  it("après démarrage, refuse une question qui a une réponse ou dont le résultat est dévoilé", () => {
+    const state = joined();
+    applyMessage(state, { type: "answer", playerId: P1, questionId: "q1abcd", choice: 0 });
+    expect(error(state, { type: "updateQuestion", question: quiz("q1abcd") })).toBe("started");
+    applyMessage(state, { type: "revealQuestion", id: "q2abcd" });
+    expect(error(state, { type: "updateQuestion", question: quiz("q2abcd", { kind: "poll", correct: null }) })).toBe("started");
+  });
+});
+
+describe("moveQuestion", () => {
+  const order = (state: GameState) => state.questions.map((question) => question.id);
+  const three = () => {
+    const state = draft();
+    for (const id of ["q1abcd", "q2abcd", "q3abcd"]) applyMessage(state, { type: "addQuestion", question: quiz(id) });
+    return state;
+  };
+
+  it("monte et descend une question d'un cran", () => {
+    const state = three();
+    expect(error(state, { type: "moveQuestion", id: "q2abcd", direction: "up" })).toBe("ok");
+    expect(order(state)).toEqual(["q2abcd", "q1abcd", "q3abcd"]);
+    expect(error(state, { type: "moveQuestion", id: "q2abcd", direction: "down" })).toBe("ok");
+    expect(order(state)).toEqual(["q1abcd", "q2abcd", "q3abcd"]);
+  });
+
+  it("ne bouge pas une question déjà en tête ou en queue", () => {
+    const state = three();
+    expect(error(state, { type: "moveQuestion", id: "q1abcd", direction: "up" })).toBe("ok");
+    expect(error(state, { type: "moveQuestion", id: "q3abcd", direction: "down" })).toBe("ok");
+    expect(order(state)).toEqual(["q1abcd", "q2abcd", "q3abcd"]);
+  });
+
+  it("refuse une question inconnue, ou après démarrage", () => {
+    expect(error(three(), { type: "moveQuestion", id: "inconnue", direction: "up" })).toBe("unknown_question");
+    expect(error(started(), { type: "moveQuestion", id: "q1abcd", direction: "down" })).toBe("started");
+  });
+});
+
+describe("clearAnswers", () => {
+  it("efface les réponses du joueur aux questions non dévoilées, pas celles des autres ni les résultats acquis", () => {
+    const state = joined();
+    applyMessage(state, { type: "join", playerId: P2, name: "Tom" });
+    for (const [playerId, questionId] of [[P1, "q1abcd"], [P1, "q2abcd"], [P2, "q1abcd"]]) {
+      applyMessage(state, { type: "answer", playerId, questionId, choice: 0 });
+    }
+    applyMessage(state, { type: "revealQuestion", id: "q2abcd" });
+    expect(error(state, { type: "clearAnswers", name: "Léa" })).toBe("ok");
+    expect(state.answers.map((answer) => [answer.playerId, answer.questionId])).toEqual([[P1, "q2abcd"], [P2, "q1abcd"]]);
+    // Il peut de nouveau répondre à la question encore ouverte.
+    expect(error(state, { type: "answer", playerId: P1, questionId: "q1abcd", choice: 1 })).toBe("ok");
+  });
+
+  it("refuse un joueur inconnu", () => {
+    expect(error(joined(), { type: "clearAnswers", name: "Personne" })).toBe("unknown_player");
   });
 });
 

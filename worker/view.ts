@@ -22,7 +22,9 @@ function points(state: GameState, playerId: string): number {
 }
 
 function leaderboard(state: GameState): LeaderboardEntry[] {
+  // Seuls ceux qui ont répondu au moins une fois : ouvrir la liste ne vaut pas participer.
   return state.players
+    .filter((player) => state.answers.some((answer) => answer.playerId === player.id))
     .map((player) => ({ name: player.name, points: points(state, player.id) }))
     .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
 }
@@ -75,6 +77,7 @@ export function adminView(state: GameState): AdminView {
         answers: question.answers,
         correct: question.correct,
         shuffle: question.shuffle,
+        place: question.place,
         closed: question.closed,
         revealed: question.revealed,
         counts: tally,

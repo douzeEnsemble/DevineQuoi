@@ -32,6 +32,12 @@ function isIndex(value: unknown, length: number): value is number {
   return Number.isInteger(value) && (value as number) >= 0 && (value as number) < length;
 }
 
+// Facultatif : absent ou blanc, c'est "" ; sinon un texte borné.
+function cleanPlace(value: unknown): string | null {
+  if (value === undefined || (typeof value === "string" && value.trim() === "")) return "";
+  return clean(value, LIMITS.place);
+}
+
 function buildQuestion(input: QuestionInput): Question | null {
   const text = clean(input.text, LIMITS.question);
   if (text === null || typeof input.id !== "string" || !ID_PATTERN.test(input.id)) return null;
@@ -42,6 +48,8 @@ function buildQuestion(input: QuestionInput): Question | null {
   if (answers.some((answer) => answer === null) || new Set(answers).size !== answers.length) return null;
   const quiz = input.kind === "quiz";
   if (quiz && !isIndex(input.correct, answers.length)) return null;
+  const place = cleanPlace(input.place);
+  if (place === null) return null;
   return {
     id: input.id,
     text,
@@ -50,6 +58,7 @@ function buildQuestion(input: QuestionInput): Question | null {
     correct: quiz ? input.correct : null,
     // Tolérant : un client resté sur l'ancienne version n'envoie pas ce champ.
     shuffle: input.shuffle === true,
+    place,
     closed: false,
     revealed: false,
   };
@@ -88,12 +97,24 @@ export function applyMessage(state: GameState, msg: ClientMessage): Result {
       return ok();
     }
     case "updateQuestion": {
-      if (state.started) return fail("started");
       const question = buildQuestion(msg.question);
       if (question === null) return fail("invalid");
       const index = state.questions.findIndex((existing) => existing.id === question.id);
       if (index === -1) return fail("unknown_question");
-      state.questions[index] = question;
+      const existing = state.questions[index];
+      // Une fois la partie démarrée, une coquille se corrige tant que personne n'a répondu
+      // et que le résultat n'est pas dévoilé : après, des réponses ou un résultat seraient faussés.
+      if (state.started && (existing.revealed || state.answers.some((answer) => answer.questionId === existing.id))) return fail("started");
+      state.questions[index] = { ...question, closed: existing.closed };
+      return ok();
+    }
+    case "moveQuestion": {
+      if (state.started) return fail("started");
+      const index = state.questions.findIndex((question) => question.id === msg.id);
+      if (index === -1) return fail("unknown_question");
+      const target = msg.direction === "up" ? index - 1 : index + 1;
+      if (target < 0 || target >= state.questions.length) return ok();
+      [state.questions[index], state.questions[target]] = [state.questions[target], state.questions[index]];
       return ok();
     }
     case "removeQuestion": {
@@ -137,6 +158,15 @@ export function applyMessage(state: GameState, msg: ClientMessage): Result {
       state.players = state.players.filter((candidate) => candidate !== player);
       state.answers = state.answers.filter((answer) => answer.playerId !== player.id);
       state.banned.push(player.id);
+      return ok();
+    }
+    case "clearAnswers": {
+      // Une réponse donnée par erreur (le téléphone d'un enfant, un doigt trop vif) : le joueur
+      // peut répondre de nouveau aux questions encore ouvertes ; un résultat dévoilé reste acquis.
+      const player = state.players.find((candidate) => candidate.name === msg.name);
+      if (!player) return fail("unknown_player");
+      const revealed = new Set(state.questions.filter((question) => question.revealed).map((question) => question.id));
+      state.answers = state.answers.filter((answer) => answer.playerId !== player.id || revealed.has(answer.questionId));
       return ok();
     }
     case "join": {
