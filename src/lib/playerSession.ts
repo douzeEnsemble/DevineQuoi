@@ -22,6 +22,13 @@ export function trackPlayer(source: ViewSource, profile: Profile, onView: (view:
   });
 }
 
+// Les questions dont l'organisateur a effacé ma réponse depuis la vue précédente : à dire, sinon le formulaire revient sans explication.
+export function reopened(previous: PlayerView | null, view: PlayerView): PlayerView["questions"] {
+  if (previous === null) return [];
+  const answered = new Set(previous.questions.filter((question) => question.choice !== null).map((question) => question.id));
+  return view.questions.filter((question) => question.choice === null && answered.has(question.id));
+}
+
 // Les questions dévoilées depuis la vue précédente : annoncées à l'écran.
 export function newlyRevealed(previous: PlayerView | null, view: PlayerView): PlayerView["questions"] {
   if (previous === null) return [];

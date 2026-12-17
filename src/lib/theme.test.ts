@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { applyTheme, cycleThemePreference, getThemePreference, setThemePreference, themeLabel } from "./theme";
+import { applyTheme, getThemePreference, setThemePreference, themeLabel } from "./theme";
 
 describe("theme", () => {
   beforeEach(() => {
@@ -59,15 +59,6 @@ describe("theme", () => {
       setThemePreference("dark");
       expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
       spy.mockRestore();
-    });
-  });
-
-  describe("cycleThemePreference", () => {
-    it("boucle system → light → dark → system", () => {
-      expect(getThemePreference()).toBe("system");
-      expect(cycleThemePreference()).toBe("light");
-      expect(cycleThemePreference()).toBe("dark");
-      expect(cycleThemePreference()).toBe("system");
     });
   });
 
