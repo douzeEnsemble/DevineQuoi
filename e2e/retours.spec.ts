@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addQuestion, createGame, newPlayer, joinAs, questionUrl, startGame } from "./helpers";
+import { addQuestion, createGame, newPlayer, joinAs, questionUrl, startGame, validateAnswer } from "./helpers";
 
 test("le logo dE tient sur une ligne", async ({ page }) => {
   await page.goto("/");
@@ -18,31 +18,56 @@ test("le logo dE tient sur une ligne", async ({ page }) => {
   expect(Math.abs(e.top - d.top)).toBeLessThan(1);
 });
 
-test("le lien d'organisateur reste visible, avant comme après le démarrage", async ({ page }) => {
+test("le lien d'organisateur s'ouvre à la première arrivée, puis reste replié une fois mis de côté", async ({ page }) => {
   const { admin, adminUrl } = await createGame(page);
+  const summary = admin.locator(".owner-link summary");
   const link = admin.locator(".owner-link code");
   await expect(link).toBeVisible();
   expect(adminUrl).toContain((await link.textContent())!.split("#")[1]);
+  await summary.click();
+  await expect(link).toBeHidden();
   await addQuestion(admin, "Un objet ?", ["A", "B"]);
   await startGame(admin);
+  await expect(link).toBeHidden();
+  await admin.locator(".owner-link summary").click();
   await expect(link).toBeVisible();
 });
 
-test("le formulaire se replie dès qu'il y a une question, et se rouvre sur demande", async ({ page }) => {
+test("un résultat dévoilé ailleurs est signalé par un bandeau qui reste", async ({ page, browser }) => {
+  const { admin } = await createGame(page);
+  await addQuestion(admin, "Première ?", ["A", "B"], { correct: 0 });
+  await addQuestion(admin, "Deuxième ?", ["C", "D"], { correct: 1 });
+  await startGame(admin);
+  const player = await newPlayer(browser);
+  await joinAs(player, await questionUrl(admin, 1), "Léa");
+  await expect(player.getByRole("heading", { level: 1, name: "Deuxième ?" })).toBeVisible();
+  await admin.getByRole("button", { name: "Dévoiler la question 1" }).click();
+  await admin.getByRole("button", { name: "Confirmer : question 1" }).click();
+  await expect(player.locator(".banner")).toContainText("Résultat dévoilé");
+  await player.locator("a.banner").click();
+  await expect(player.locator(".stamp")).toHaveText("Pas de réponse");
+  await player.goBack();
+  await expect(player.locator(".banner")).toHaveCount(0);
+});
+
+test("le formulaire reste ouvert après un ajout, et se replie à l'annulation", async ({ page }) => {
   const { admin } = await createGame(page);
   await expect(admin.locator("#q-text")).toBeVisible();
   await addQuestion(admin, "Un objet ?", ["A", "B"]);
+  await expect(admin.locator("#q-text")).toBeVisible();
+  await expect(admin.locator("#q-text")).toHaveValue("");
+  // Rien à annuler tant que rien n'est saisi : le bouton n'est pas là.
+  await expect(admin.getByRole("button", { name: "Annuler" })).toBeHidden();
+  await admin.fill("#q-text", "Un brouillon");
+  await admin.getByRole("button", { name: "Annuler" }).click();
   await expect(admin.locator("#q-text")).toBeHidden();
   await admin.getByRole("button", { name: "Ajouter une question" }).click();
   await expect(admin.locator("#q-text")).toBeVisible();
-  await admin.getByRole("button", { name: "Annuler" }).click();
-  await expect(admin.locator("#q-text")).toBeHidden();
 });
 
 test("une question non enregistrée est signalée et empêche de démarrer", async ({ page }) => {
   const { admin } = await createGame(page);
   await addQuestion(admin, "Un objet ?", ["A", "B"]);
-  await admin.getByRole("button", { name: "Ajouter une question" }).click();
   await admin.fill("#q-text", "Pas encore ajoutée");
   await expect(admin.locator(".warning")).toHaveText("Cette question n'est pas enregistrée : clique sur « Ajouter la question ».");
   await admin.click("text=Démarrer la partie");
@@ -54,6 +79,7 @@ test("une question non enregistrée est signalée et empêche de démarrer", asy
 test("on copie une question, réponses comprises", async ({ page }) => {
   const { admin } = await createGame(page);
   await addQuestion(admin, "Quel objet ?", ["Un chat", "Un chien", "Un lapin"], { correct: 1 });
+  await admin.locator("ol.cards > li").first().getByText("Autres actions").click();
   await admin.locator("ol.cards > li").first().getByRole("button", { name: "Copier", exact: true }).click();
   const cards = admin.locator("ol.cards > li");
   await expect(cards).toHaveCount(2);
@@ -82,8 +108,30 @@ test("les réponses mélangées : ordre propre au joueur, retenu, et bonne répo
 
   // L'organisateur, lui, garde son ordre ; la réponse choisie est comptée sous sa vraie ligne.
   await lea.locator("label.choice").first().click();
-  await lea.click("text=Valider ma réponse");
+  await validateAnswer(lea);
   const counted = admin.locator("ol.cards > li").first().locator(".result").filter({ hasText: order[0] });
   await expect(counted.locator(".result-count")).toHaveText("1 (100 %)");
   await expect(admin.locator("ol.cards > li").first().locator(".result-label")).toHaveText(answers);
+});
+
+test("après le démarrage, une coquille se corrige tant que personne n'a répondu", async ({ page, browser }) => {
+  const { admin } = await createGame(page);
+  await addQuestion(admin, "Une coquile ?", ["A", "B"], { correct: 0 });
+  await addQuestion(admin, "Autre ?", ["C", "D"], { correct: 1 });
+  await startGame(admin);
+  const first = admin.locator("ol.cards > li").first();
+  await first.getByText("Autres actions").click();
+  await first.getByRole("button", { name: "Corriger" }).click();
+  await admin.fill("#q-text", "Une coquille ?");
+  await admin.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(admin.locator("ol.cards > li").first().locator("h3")).toHaveText("Question 1 · Une coquille ?");
+  // Dès qu'un joueur a répondu, plus de correction pour cette question.
+  const player = await newPlayer(browser);
+  await joinAs(player, await questionUrl(admin, 0), "Léa");
+  await player.getByText("A", { exact: true }).click();
+  await validateAnswer(player);
+  await expect(player.getByText("Réponse enregistrée")).toBeVisible();
+  await expect(admin.locator("ol.cards > li").first().getByRole("button", { name: "Corriger" })).toHaveCount(0);
+  await admin.locator("ol.cards > li").nth(1).getByText("Autres actions").click();
+  await expect(admin.locator("ol.cards > li").nth(1).getByRole("button", { name: "Corriger" })).toBeVisible();
 });

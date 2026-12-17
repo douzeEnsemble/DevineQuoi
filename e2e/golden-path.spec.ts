@@ -13,12 +13,13 @@ test("une partie de bout en bout : questions, réponses, pourcentage, dévoileme
   await joinAs(lea, url, "Léa");
   await expect(lea.getByRole("heading", { level: 1, name: "Quel animal est dans la boîte ?" })).toBeVisible();
   await answer(lea, "Un chien");
-  await expect(lea.getByText("Pas encore assez de réponses pour comparer.")).toBeVisible();
+  await expect(lea.getByText("Réponse enregistrée")).toBeVisible();
+  await expect(lea.getByText("comme toi")).toHaveCount(0);
 
   await joinAs(tom, url, "Tom");
   await answer(tom, "Un chat");
-  await expect(tom.getByText("50 % des joueurs ont répondu comme toi (1 sur 2, toi compris).")).toBeVisible();
-  await expect(lea.getByText("50 % des joueurs ont répondu comme toi (1 sur 2, toi compris).")).toBeVisible();
+  await expect(tom.getByText("50 % des joueurs ont répondu comme toi (1 sur 2, tu comptes dedans).")).toBeVisible();
+  await expect(lea.getByText("50 % des joueurs ont répondu comme toi (1 sur 2, tu comptes dedans).")).toBeVisible();
 
   // L'organisateur voit les décomptes et les joueurs en direct.
   await expect(admin.getByRole("heading", { name: "Joueurs (2)" })).toBeVisible();
@@ -28,21 +29,22 @@ test("une partie de bout en bout : questions, réponses, pourcentage, dévoileme
   await expect(lea.getByText("Valider ma réponse")).toHaveCount(0);
 
   // Dévoilement : les pages ouvertes se mettent à jour et l'annoncent.
-  const card = admin.locator("ol.cards > li").first();
-  await card.getByRole("button", { name: "Dévoiler" }).click();
-  await card.getByRole("button", { name: "Confirmer : dévoiler" }).click();
-  await expect(lea.getByText("Bonne réponse !")).toBeVisible();
-  await expect(tom.getByText("Raté : la bonne réponse était « Un chien ».")).toBeVisible();
+  // La barre du bas est le raccourci vers la prochaine question.
+  await admin.getByRole("button", { name: "Dévoiler la question 1" }).click();
+  await admin.getByRole("button", { name: "Confirmer : question 1" }).click();
+  await expect(lea.locator(".stamp-big")).toHaveText("Bonne réponse");
+  await expect(tom.locator(".stamp-big")).toHaveText("Raté");
+  await expect(tom.getByText("Pas cette fois : c'était « Un chien ».")).toBeVisible();
   await expect(lea.locator("#status")).toHaveText("Résultat dévoilé : Quel animal est dans la boîte ?");
 
   // Classement : fermé aux joueurs tant que l'organisateur ne l'ouvre pas.
   await lea.click("text=Toutes les questions");
-  await expect(lea.getByText("Ton score : 1 sur 1.")).toBeVisible();
+  await expect(lea.getByText("Ton score : 1 sur 1 quiz.")).toBeVisible();
   await expect(lea.getByRole("heading", { name: "Classement" })).toHaveCount(0);
   await admin.click("text=Ouvrir le classement");
   await admin.click("text=Confirmer : ouvrir");
   await expect(lea.getByRole("heading", { name: "Classement" })).toBeVisible();
-  await expect(lea.locator("section li")).toHaveText(["Léa : 1", "Tom : 0"]);
+  await expect(lea.locator("section li")).toHaveText(["1er · Léa : 1 (toi)", "2e · Tom : 0"]);
 });
 
 test("l'organisateur retrouve sa partie, et exclut un joueur", async ({ page, browser }) => {
@@ -54,7 +56,7 @@ test("l'organisateur retrouve sa partie, et exclut un joueur", async ({ page, br
   await expect(admin.getByRole("heading", { name: "Joueurs (1)" })).toBeVisible();
 
   await admin.click("text=Exclure");
-  await admin.click("text=Confirmer l'exclusion");
+  await admin.click("text=Confirmer : exclure");
   await expect(admin.getByRole("heading", { name: "Joueurs (0)" })).toBeVisible();
   await expect(player.getByText("L'organisateur t'a retiré de cette partie.")).toBeVisible();
 
@@ -65,9 +67,8 @@ test("l'organisateur retrouve sa partie, et exclut un joueur", async ({ page, br
 });
 
 test("une partie inconnue est signalée", async ({ page }) => {
+  // Signalée dès l'écran du pseudo, sans attendre qu'on ait choisi un nom.
   await page.goto("/#/p/ZZZZZZ");
-  await page.fill('input[autocomplete="nickname"]', "Léa");
-  await page.click("text=Jouer");
   await expect(page.getByRole("heading", { name: "Partie introuvable" })).toBeVisible({ timeout: 15_000 });
 });
 
