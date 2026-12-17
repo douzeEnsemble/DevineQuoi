@@ -12,7 +12,7 @@ describe("playerSwitcher", () => {
     const zoé = addProfile("Zoé");
     const el = playerSwitcher(zoé, () => {}, () => {});
     expect(el.tagName).toBe("DETAILS");
-    expect(el.querySelector("summary")!.textContent).toBe("Tu joues en tant que Zoé");
+    expect(el.querySelector("summary")!.textContent).toBe("Changer de joueur (tu es Zoé)");
     const buttons = Array.from(el.querySelectorAll("li button"));
     expect(buttons.map((b) => b.textContent)).toEqual(["Jouer en tant que Léa", "Jouer en tant que Tom"]);
     expect(léa.name).toBe("Léa");
@@ -44,9 +44,9 @@ describe("structure", () => {
   it("a une structure exacte, avec et sans autres profils", () => {
     const léa = addProfile("Léa");
     const alone = playerSwitcher(léa, () => {}, () => {});
-    expect(alone.outerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<details class="switcher"><summary>Tu joues en tant que Léa</summary><form class="inline-form"><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" required="" autocomplete="nickname"><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
+    expect(alone.outerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<details class="switcher"><summary>Changer de joueur (tu es Léa)</summary><form class="inline-form" novalidate=""><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
     const tom = addProfile("Tom");
     const both = playerSwitcher(tom, () => {}, () => {});
-    expect(both.outerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<details class="switcher"><summary>Tu joues en tant que Tom</summary><ul class="plain-list"><li><button type="button" class="btn">Jouer en tant que Léa</button></li></ul><form class="inline-form"><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" required="" autocomplete="nickname"><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
+    expect(both.outerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<details class="switcher"><summary>Changer de joueur (tu es Tom)</summary><ul class="plain-list"><li><button type="button" class="btn">Jouer en tant que Léa</button></li></ul><form class="inline-form" novalidate=""><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
   });
 });

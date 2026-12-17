@@ -11,7 +11,7 @@ export function playerSwitcher(current: Profile, onSwitch: () => void, onNew: (n
   return h(
     "details",
     { class: "switcher" },
-    h("summary", {}, `Tu joues en tant que ${current.name}`),
+    h("summary", {}, `Changer de joueur (tu es ${current.name})`),
     others.length > 0 &&
       h(
         "ul",

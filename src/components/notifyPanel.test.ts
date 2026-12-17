@@ -11,10 +11,10 @@ afterEach(() => localStorage.clear());
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("notifyPanel", () => {
-  it("propose d'activer les notifications en précisant qu'elles sont propres à ce jeu", () => {
+  it("propose d'activer les notifications en précisant qu'elles sont propres à cette partie", () => {
     const panel = notifyPanel("ABC123", async () => "enabled");
     expect(panel.querySelector("button")!.textContent).toBe("Me prévenir des résultats");
-    expect(panel.querySelector(".hint")!.textContent).toBe("Les notifications ne concernent que ce jeu.");
+    expect(panel.querySelector(".hint")!.textContent).toBe("Les notifications ne concernent que cette partie.");
   });
 
   it("confirme et se souvient quand c'est activé", async () => {
@@ -52,7 +52,7 @@ describe("notifyPanel", () => {
 
 describe("structure", () => {
   it("a une structure exacte", () => {
-    expect(notifyPanel("ABC123", async () => "enabled").outerHTML).toMatchInlineSnapshot(`"<div class="notify"><button type="button" class="btn">Me prévenir des résultats</button><p class="hint">Les notifications ne concernent que ce jeu.</p></div>"`);
+    expect(notifyPanel("ABC123", async () => "enabled").outerHTML).toMatchInlineSnapshot(`"<div class="notify"><button type="button" class="btn">Me prévenir des résultats</button><p class="hint">Les notifications ne concernent que cette partie.</p></div>"`);
     setNotificationsEnabled("ABC123");
     expect(notifyPanel("ABC123", async () => "enabled").outerHTML).toMatchInlineSnapshot(`"<div class="notify"><p>Tu seras prévenu quand un résultat sera dévoilé.</p></div>"`);
   });
