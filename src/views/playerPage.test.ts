@@ -58,6 +58,11 @@ describe("sans profil", () => {
     expect(root.querySelector(".hint")!.textContent).toBe("Tu rejoins « Rallye du jardin » (partie ABC123).");
   });
 
+  it("explique le déroulé à l'arrivée", () => {
+    mount();
+    expect(Array.from(root.querySelectorAll("p.hint")).map((p) => p.textContent)).toContain("Ensuite, tu réponds à chaque question en scannant son objet ; l'organisateur dévoile les résultats plus tard.");
+  });
+
   it("prévient tout de suite si la partie n'existe pas", () => {
     mount();
     connection.emitGone();
@@ -212,7 +217,7 @@ describe("avec un profil", () => {
 describe("structure", () => {
   it("a une structure exacte : accueil du joueur, page connectée, partie introuvable", () => {
     mount();
-    expect(root.innerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<h1>Bienvenue !</h1><p class="hint">Tu rejoins la partie ABC123.</p><p>Choisis un prénom ou un pseudo : tous les joueurs le verront, et il apparaîtra dans le classement.</p><form class="inline-form" novalidate=""><label for="profile-name-N">Ton prénom ou ton pseudo</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Jouer</button></form>"`);
+    expect(root.innerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<h1>Bienvenue !</h1><p class="hint">Tu rejoins la partie ABC123.</p><p>Choisis un prénom ou un pseudo : tous les joueurs le verront, et il apparaîtra dans le classement.</p><p class="hint">Ensuite, tu réponds à chaque question en scannant son objet ; l'organisateur dévoile les résultats plus tard.</p><form class="inline-form" novalidate=""><label for="profile-name-N">Ton prénom ou ton pseudo</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Jouer</button></form>"`);
     addProfile("Léa");
     mount();
     expect(root.innerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<p class="warning" role="status"></p><div class="page-body"></div><div class="banner-slot"></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Changer de joueur (tu es Léa)</summary><form class="inline-form" novalidate=""><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Ajouter</button></form></details>"`);

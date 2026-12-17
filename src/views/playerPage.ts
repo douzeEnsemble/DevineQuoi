@@ -54,6 +54,7 @@ function welcome(root: HTMLElement, spec: PlayerPageSpec, restart: () => void): 
     h("h1", {}, "Bienvenue !"),
     where,
     h("p", {}, "Choisis un prénom ou un pseudo : tous les joueurs le verront, et il apparaîtra dans le classement."),
+    h("p", { class: "hint" }, "Ensuite, tu réponds à chaque question en scannant son objet ; l'organisateur dévoile les résultats plus tard."),
     profileForm("Ton prénom ou ton pseudo", "Jouer", (name) => {
       addProfile(name);
       restart();

@@ -6,7 +6,9 @@ export type Route =
   | { name: "question"; code: string; questionId: string }
   | { name: "game"; code: string }
   | { name: "admin"; code: string; token: string }
-  | { name: "print"; code: string; token: string };
+  | { name: "print"; code: string; token: string }
+  // Un lien de l'application, mais abîmé ou tronqué : on le dit plutôt que d'arriver sur l'accueil sans un mot.
+  | { name: "broken" };
 
 const CODE = "([A-Za-z0-9]{4,10})";
 const QUESTION = "([a-z0-9]{6,12})";
@@ -21,12 +23,14 @@ export function parseRoute(hash: string): Route {
   if (m) return { name: "admin", code: m[1].toUpperCase(), token: m[2] };
   m = hash.match(new RegExp(`^#/print/${CODE}/${TOKEN}$`));
   if (m) return { name: "print", code: m[1].toUpperCase(), token: m[2] };
+  if (/^#\/(q|p|admin|print)\//.test(hash)) return { name: "broken" };
   return { name: "home" };
 }
 
 export function routeHash(route: Route): string {
   switch (route.name) {
     case "home":
+    case "broken":
       return "#/";
     case "question":
       return `#/q/${route.code}/${route.questionId}`;

@@ -271,9 +271,9 @@ describe("questionEditor", () => {
     type(inputs()[1], "B");
     submit();
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ kind: "poll", correct: null });
-    // On enchaîne : le type est gardé pour la question suivante.
-    expect(q<HTMLSelectElement>("select").value).toBe("poll");
-    expect(q("legend").textContent).toBe("Réponses proposées");
+    // On enchaîne : le formulaire revient sur « Quiz », avec sa bonne réponse visible.
+    expect(q<HTMLSelectElement>("select").value).toBe("quiz");
+    expect(q("legend").textContent).toBe("Réponses proposées (coche la bonne)");
     select.value = "quiz";
     select.dispatchEvent(new Event("change"));
     expect(radios().every((r) => !r.hidden)).toBe(true);

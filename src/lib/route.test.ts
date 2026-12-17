@@ -30,11 +30,21 @@ describe("parseRoute", () => {
       "",
       "#",
       "#/inconnu",
+      "x#/p/ABC123",
+      `x#/print/ABC123/${TOKEN}`,
+      `x#/admin/ABC123/${TOKEN}`,
+      "x#/q/ABC123/q1abcd9z",
+    ]) {
+      expect(parseRoute(hash)).toEqual({ name: "home" });
+    }
+  });
+
+  it("reconnaît un lien de l'application abîmé ou tronqué, sans le prendre pour l'accueil", () => {
+    for (const hash of [
       "#/p/AB",
       "#/p/ABCDEFGHIJK",
       "#/p/ABC123/en-trop",
       "#/p/ABC 123",
-      "x#/p/ABC123",
       "#/q/ABC123/Q1ABCD9Z",
       "#/q/ABC123/q1abc",
       "#/q/ABC123/q1abcd9zq1abcd",
@@ -44,12 +54,12 @@ describe("parseRoute", () => {
       `#/admin/ABC123/${TOKEN}/x`,
       `#/print/ABC123/${"a".repeat(19)}`,
       `#/print/ABC123/${TOKEN}/x`,
-      `x#/print/ABC123/${TOKEN}`,
-      `x#/admin/ABC123/${TOKEN}`,
-      "x#/q/ABC123/q1abcd9z",
+      "#/q/ZZZZZZ/abc",
+      "#/q/",
     ]) {
-      expect(parseRoute(hash)).toEqual({ name: "home" });
+      expect(parseRoute(hash)).toEqual({ name: "broken" });
     }
+    expect(routeHash({ name: "broken" })).toBe("#/");
   });
 
   it("accepte les bornes de longueur", () => {

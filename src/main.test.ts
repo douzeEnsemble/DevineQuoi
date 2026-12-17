@@ -57,6 +57,22 @@ describe("routage", () => {
     expect(location.hash).toBe("#/p/ABC123");
   });
 
+  it("donne le focus à la page sans la faire défiler", async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    await boot();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    focus.mockRestore();
+  });
+
+  it("dit qu'un lien est abîmé, au-dessus de l'accueil", async () => {
+    await boot("#/q/ZZZZZZ/abc");
+    expect(mounts.home).toHaveBeenCalledOnce();
+    const alert = document.getElementById("main")!.querySelector("p.error")!;
+    expect(alert.getAttribute("role")).toBe("alert");
+    expect(alert.textContent).toBe("Ce lien est incomplet ou abîmé. Rescanne le QR code, ou saisis le code de la partie.");
+    expect(document.getElementById("main")!.firstElementChild).toBe(alert);
+  });
+
   it("applique le thème et l'affichage adapté enregistrés avant le premier rendu", async () => {
     localStorage.setItem("dq:theme", "dark");
     localStorage.setItem("dq:a11y", "true");
