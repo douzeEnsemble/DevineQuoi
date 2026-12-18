@@ -210,3 +210,12 @@ describe("adminView", () => {
     expect(adminView(createGame("abc123", "Vide")!).started).toBe(false);
   });
 });
+
+describe("joueurs fusionnés", () => {
+  it("montre à l'appareil de l'ancien pseudo la vue du joueur conservé", () => {
+    const state = play(game(), answer(0, "q1abcd", 1), answer(1, "q1abcd", 0), { type: "mergePlayers", from: "Léa", into: "Zoé" });
+    const view = playerView(state, ids[1]);
+    expect(view.me).toBe("Zoé");
+    expect(view.questions[0].choice).toBe(1);
+  });
+});
