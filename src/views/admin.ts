@@ -6,7 +6,7 @@ import { qrButton } from "../components/linkDialog";
 import { questionEditor } from "../components/questionEditor";
 import { resultList } from "../components/results";
 import { createGame } from "../lib/api";
-import { announce, h, replaceChildren } from "../lib/dom";
+import { h, replaceChildren } from "../lib/dom";
 import type { Child } from "../lib/dom";
 import { createErrorText, errorText } from "../lib/errors";
 import { forgetOwned, rememberOwned } from "../lib/games";
