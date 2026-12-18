@@ -70,6 +70,13 @@
   --accent-ink: #e6c27a;
   --border: #9aa3ad;
 }
+/* Thème Auto sur un appareil sombre : sans attribut data-theme, les mêmes valeurs claires s'appliquent. */
+@media (prefers-color-scheme: dark) {
+  :root[data-a11y]:not([data-theme="light"]) {
+    --accent-ink: #e6c27a;
+    --border: #9aa3ad;
+  }
+}
 :root[data-a11y] *,
 :root[data-a11y] *::before,
 :root[data-a11y] *::after {
