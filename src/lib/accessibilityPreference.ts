@@ -11,11 +11,14 @@ export interface AccessibilityPreference {
 
 const KEY = "dq:a11y";
 
-// Rien de stocké, valeur illisible ou ancien format (« true » d'avant les trois réglages) : tout est désactivé.
+// L'ancien « Affichage adapté » (« true », d'avant les trois réglages) les activait tous les trois : on le lit ainsi.
+// Rien de stocké ou valeur illisible : tout est désactivé.
 export function getAccessibilityPreference(): AccessibilityPreference {
   try {
+    const raw = localStorage.getItem(KEY);
+    if (raw === "true") return { largeText: true, highContrast: true, reduceMotion: true };
     // Rien de stocké : JSON.parse(null) vaut null, dont la lecture d'une propriété lève, et le catch donne les valeurs par défaut.
-    const parsed = JSON.parse(localStorage.getItem(KEY) as string);
+    const parsed = JSON.parse(raw as string);
     return { largeText: parsed.largeText === true, highContrast: parsed.highContrast === true, reduceMotion: parsed.reduceMotion === true };
   } catch {
     return { largeText: false, highContrast: false, reduceMotion: false };

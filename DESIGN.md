@@ -334,4 +334,4 @@ Refonte visuelle en CSS seul (`src/style.css`) : le DOM et les tests de structur
 ## Ajouts de l'alignement famille
 - Les cartes reprennent le filet de tête de 4px et la teinte à 10 % de l'ocre ; le billet à souche et encoches est retiré des cartes, il reste aux QR et au ticket de réponse.
 - Les réglages passent en haut à droite, dans un dialogue unique (thème et affichage adapté).
-- L'ancien « Affichage adapté » est découpé en trois réglages indépendants, comme dans les autres applications : `data-large-text` (125 %), `data-high-contrast`, `data-reduce-motion`. Ils sont enregistrés ensemble en JSON sous `dq:a11y` ; l'ancienne valeur « true » est ignorée, tout repart désactivé.
+- L'ancien « Affichage adapté » est découpé en trois réglages indépendants, comme dans les autres applications : `data-large-text` (125 %), `data-high-contrast`, `data-reduce-motion`. Ils sont enregistrés ensemble en JSON sous `dq:a11y` ; l'ancienne valeur « true » est lue comme les trois réglages activés.
