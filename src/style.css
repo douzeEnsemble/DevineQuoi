@@ -641,7 +641,7 @@ main > a, .page-body > a { display: inline-flex; align-items: center; min-height
 .steps .is-current b { background: var(--accent); border-color: var(--accent); color: #000; }
 .steps .is-done b { border-color: var(--accent-ink); color: var(--accent-ink); }
 /* La question à dévoiler en premier se voit d'un coup d'œil. */
-.card.is-next { border-color: var(--accent-ink); border-width: 2px; }
+.card.is-next { border-color: var(--accent-ink); border-width: 2px; border-top-width: 4px; }
 /* Dans la répartition, le poids va à la bonne réponse. */
 .result.is-mine .result-count { font-weight: inherit; }
 .result.is-correct .result-count { font-weight: 800; }
