@@ -12,6 +12,7 @@ colors:
   encre-pale: "#6b7480"
   papier: "#ffffff"
   papier-nuit: "#0f1419"
+  fond: "#e8ecef"
   surface-nuit: "#182029"
   bordure: "#d5d8dc"
   bordure-nuit: "#3a424c"
@@ -27,9 +28,10 @@ colors:
 typography:
   display:
     fontFamily: "Bricolage Grotesque, sans-serif"
-    fontSize: "2.4rem"
+    fontSize: "3.1rem"
     fontWeight: 800
-    lineHeight: 1.2
+    lineHeight: 1.05
+    letterSpacing: "-0.03em"
   headline:
     fontFamily: "Bricolage Grotesque, sans-serif"
     fontSize: "1.35rem"
@@ -115,16 +117,16 @@ components:
 
 **Creative North Star: "Le classeur à onglets, version ticket de rallye"**
 
-DevineQuoi est l'intercalaire ocre du classeur douzeEnsemble : la page reste neutre, claire ou sombre, et la couleur ne vit que dans l'onglet (titre souligné d'ocre, filet en tête de carte, barre de résultat). Par-dessus ce cadre de famille, une signature propre au jeu : le ticket de rallye. Les cartes de QR sont des billets en pointillés qu'on imprime et qu'on pose près des objets ; les résultats se lisent comme un décompte de suspense, sans effet.
+DevineQuoi est l'intercalaire ocre du classeur douzeEnsemble : la page reste neutre, claire ou sombre, et la couleur ne vit que dans l'onglet (barre d'ocre sous le titre, barre de résultat, choix retenu). Par-dessus ce cadre de famille, une signature propre au jeu : le billet de tombola. Les cartes à titre sont des billets à souche, ligne de déchirure et encoches ; les cartes de QR sont des billets en pointillés qu'on imprime et qu'on pose près des objets ; les résultats se lisent comme un décompte de suspense, sans effet.
 
-L'interface se tient dans la main, devant un objet, souvent à la lumière d'une soirée. Grandes cibles tactiles (3,25 rem pour une réponse), texte lisible d'un coup d'œil, un seul geste par écran. Les surfaces sont plates au repos : bordures et filets font toute la structure.
+L'interface se tient dans la main, devant un objet, souvent à la lumière d'une soirée. Grandes cibles tactiles (3,25 rem pour une réponse), texte lisible d'un coup d'œil, un seul geste par écran. Les surfaces sont plates au repos : bordures, pointillés et encoches font toute la structure.
 
 DevineQuoi ne ressemble pas à un gabarit SaaS, ni à une appli de quiz télévisuel criarde, ni à un outil d'administration. (Rejets hérités de la famille ; pas d'autres rejets confirmés pour cette app.)
 
 **Key Characteristics:**
 - Un seul accent, l'ocre, jamais en grande surface.
 - Titres en Bricolage Grotesque très gras, texte en police système.
-- Plat : aucune ombre, bordures de 2px, filet de 4px en tête de carte.
+- Plat : aucune ombre, bordures de 2px ; les cartes à titre sont des billets (souche, déchirure en pointillés, encoches).
 - Boutons pilule ; l'action principale est pleine.
 - Thème Auto / Clair / Sombre et mode « affichage adapté » (texte à 118 %, contraste renforcé, sans animation), nommés en toutes lettres en pied de page.
 
@@ -133,18 +135,18 @@ DevineQuoi ne ressemble pas à un gabarit SaaS, ni à une appli de quiz télévi
 Un classeur neutre où l'ocre marque l'onglet ; l'orange de marque reste au monogramme.
 
 ### Primary
-- **Ocre** (#c58a00) : filet de carte, soulignement du titre, barre de répartition. Décoratif seulement, jamais pour du texte.
+- **Ocre** (#c58a00) : barre sous le titre, barre de répartition. Décoratif seulement, jamais pour du texte.
 - **Ocre brûlé** (#8a5d00 en clair, #d9a441 en sombre) : tout ce qui doit se lire ou se toucher : bouton principal, liens, bordures actives, cases cochées. Passe à #6b4800 (clair) ou #e6c27a (sombre) en affichage adapté.
 
 ### Neutral
 - **Encre** (#05131d / #e8eaed) : texte. **Encre douce** (#3d4650 / #b4bac2) : texte secondaire. **Encre pâle** (#6b7480) : indications, remplacée par l'encre douce en affichage adapté.
-- **Papier** (#ffffff / #0f1419) et **surface** (#ffffff / #182029) : fond et cartes.
+- **Fond** (#e8ecef / #0f1419) : la page ; gris froid, pas crème, pour que les billets se détachent. **Papier** (#ffffff / #0f1419) et **surface** (#ffffff / #182029) : cartes, champs, billets.
 - **Bordure** (#d5d8dc / #3a424c) et **filet** (#eef0f2 / #2a323b) : séparations et fonds de pastille.
 - **Erreur** (#b3261e / #f2928b), **focus** (#1d5fbf / #8fb4f2).
 - **Tuile** (#14110f, encre #fffdf9) : tuile du monogramme, identique dans les deux thèmes ; le « E » est en orange de marque (#fe8a18).
 
 ### Named Rules
-**The Onglet Rule.** L'ocre est la seule couleur de la page ; on l'emploie en filets, soulignements et barres, et le texte qui doit se lire passe en ocre brûlé.
+**The Onglet Rule.** L'ocre est la seule couleur de la page ; on l'emploie en barres, tampons et remplissages, et le texte qui doit se lire passe en ocre brûlé.
 
 **The Two Inks Rule.** Tout choix de couleur a deux valeurs, jour et nuit ; aucune couleur n'est écrite en dur hors tuile du monogramme et fond blanc des QR.
 
@@ -155,7 +157,7 @@ Un classeur neutre où l'ocre marque l'onglet ; l'orange de marque reste au mono
 Des titres qui ont du caractère, un texte qui s'efface.
 
 ### Hierarchy
-- **Display** (800, 1,6 à 2,4 rem fluide, 1.2) : titre de page (h1), souligné d'ocre (épaisseur 0,35 rem, décalage 0,5 rem). Un titre long, comme une question, prend à la place un filet de 0,35 rem sous tout le bloc, pour ne pas couper le soulignement ligne à ligne.
+- **Display** (800, 2 à 3,1 rem fluide, interligne 1.05, approche -0,03 em) : titre de page (h1), suivi d'une barre d'ocre de 3,5 rem par 0,4 rem (`h1::after`), la même pour un titre long comme une question.
 - **Headline** (700, 1,35 rem) : titres de section (h2).
 - **Title** (700, 1,1 rem) : sous-titres (h3).
 - **Body** (400, 1 rem, 1.6) ; **Lead** (1,1 rem, encre douce) : introduction d'écran.
@@ -168,7 +170,7 @@ Une colonne centrée de 44 rem au plus, marge de 1 rem ; l'en-tête et le pied d
 
 ## Elevation & Depth
 
-Plat. La profondeur vient des bordures et du filet de couleur, jamais d'ombres. Seule la tuile du monogramme porte un cerclage (`0 0 0 1px` bordure). Les éléments fixes (message de statut sous l'en-tête, bannière PWA) se distinguent par une bordure de 2px ocre brûlé. Les réglages d'affichage ne flottent plus : ils sont en pied de page.
+Plat. La profondeur vient des bordures, du fond gris sous les billets blancs et des encoches, jamais d'ombres. Seule la tuile du monogramme porte un cerclage (`0 0 0 1px` bordure). Les éléments fixes (message de statut sous l'en-tête, bannière PWA) se distinguent par une bordure de 2px ocre brûlé. Les réglages d'affichage ne flottent plus : ils sont en pied de page.
 
 ### Named Rules
 **The Flat Rule.** Aucune ombre portée : si un élément doit se détacher, il prend une bordure.
@@ -183,16 +185,16 @@ Trois rayons : 0,5 rem (champs, résultats, tuile), 0,75 rem (cartes, choix, ban
 Pilule, 2px de bordure, hauteur minimale 2,75 rem. Par défaut : surface, encre, bordure neutre ; au survol la bordure passe en ocre brûlé. **Principal** : fond et bordure ocre brûlé, texte `on-accent` (blanc en clair, #0f1419 en sombre) ; au survol, mélange à 85 % avec l'encre. Désactivé : opacité 0,6. Variante ronde (2,75 rem) pour les réglages.
 
 ### Cards
-Surface, bordure de 1px, **filet de 4px en ocre en tête** (un fond clippé par l'arrondi, pas une bordure : plus de croissant aux angles), rayon 0,75 rem, marge intérieure de 1,25 rem. Variante « lien d'organisateur » : bordure pleine de 2px en ocre brûlé et fond teinté d'ocre à 10 % (jamais un filet d'un seul côté), toujours repliée en `details` juste sous le code de la partie, avant comme après le démarrage.
+Surface, bordure de 1px, rayon 0,75 rem, marge intérieure de 1,25 rem. Une carte qui s'ouvre sur un h2 est un **billet** : souche de 3,5 rem pour le titre (1,3 rem, 800), ligne de déchirure en pointillés de 2px, deux encoches de 0,6 rem découpées par `mask` à la hauteur de la déchirure. Les cartes à h3 n'ont aucun filet de tête. Variante « lien d'organisateur » : bordure pleine de 2px en ocre brûlé et fond teinté d'ocre à 10 % (jamais un filet d'un seul côté), toujours repliée en `details` juste sous le code de la partie, avant comme après le démarrage.
 
 ### Inputs
-Bordure de 2px, rayon 0,5 rem, hauteur 2,75 rem au moins, étiquette en gras au-dessus. Cases et boutons radio de 1,4 rem, `accent-color` ocre brûlé.
+Bordure de 2px, rayon 0,5 rem, hauteur 2,75 rem au moins, étiquette en gras au-dessus. Cases à cocher de 1,4 rem, `accent-color` ocre brûlé (les réponses du joueur ont leur propre composant, plus bas).
 
 ### Choice (réponse du joueur)
-Grande cible de 3,25 rem, bordure de 2px, rayon 0,75 rem. Coché : bordure ocre brûlé et fond teinté d'ocre à 12 %.
+Grande cible de 3,5 rem (texte 1,1 rem, 600), bordure de 2px, rayon 0,75 rem, lettre A, B, C dans un rond de 2 rem (compteur CSS). Le radio natif reste dans le DOM, invisible et focalisable ; le focus entoure la ligne. Coché : la ligne se remplit d'ocre brûlé, texte `on-accent`, la lettre s'inverse.
 
 ### Results
-Ligne bordée de 1px (2px pour la bonne réponse et la mienne, seules à prendre du poids), libellé et décompte tabulaire, piste pilule de 0,5 rem (couleur filet) et barre ocre dont la largeur suit la part (transition 0,3 s) : à 0 %, la piste reste visible. Bonne réponse : bordure ocre brûlé et pastille.
+Ligne bordée de 1px (2px pour la bonne réponse et la mienne, seules à prendre du poids), libellé et décompte tabulaire, piste pilule de 0,75 rem (couleur filet) et barre ocre dont la largeur suit la part (transition 0,3 s) : à 0 %, la piste reste visible. Bonne réponse : bordure ocre brûlé et pastille.
 
 ### Badge
 Pastille sur fond teinté d'encre à 10 %, 0,85 rem en gras.
@@ -201,10 +203,10 @@ Pastille sur fond teinté d'encre à 10 %, 0,85 rem en gras.
 Tuile 2,5 rem presque noire, « d » clair et « E » orange de marque, lettres serrées (-0,06 em), à côté du nom en Bricolage Grotesque 800.
 
 ### QR card (signature)
-Billet à bordure en pointillés, QR centré sur fond blanc, numéro en grand (Bricolage Grotesque 800, 1,5 rem), « Scanne pour répondre » dessous ; le texte de la question est facultatif (case « Imprimer aussi le texte des questions », décochée par défaut). Ne se coupe pas entre deux pages à l'impression. À l'impression, tout le décor disparaît et la bordure passe en noir.
+Billet à bordure en pointillés, QR centré sur fond blanc, numéro en grand (Bricolage Grotesque 800, 2 rem), séparé du QR par une déchirure en pointillés, « Scanne pour répondre » dessous ; le texte de la question est facultatif (case « Imprimer aussi le texte des questions », décochée par défaut). Ne se coupe pas entre deux pages à l'impression. À l'impression, tout le décor disparaît et la bordure passe en noir.
 
 ### Ticket (signature)
-« Réponse enregistrée » : billet à bordure en pointillés de 2px en ocre brûlé, fond teinté d'ocre à 10 %, tampon incliné de 3° (étiquette en capitales, bordure de 2px). Le verdict reprend ce tampon en grand (1,2 à 1,6 rem fluide, bordure de 3px) avec deux formes : plein et ocre brûlé pour « Bonne réponse », barré, en pointillés et incliné à l'inverse pour « Raté » ; jamais deux mots seuls pour deux issues. Il remplace tout message système pendant l'attente du dévoilement.
+« Réponse enregistrée » : billet à bordure en pointillés de 2px en ocre brûlé, fond teinté d'ocre à 10 %, tampon incliné de 3° (étiquette en capitales, bordure de 2px). Le verdict reprend ce tampon en grand (1,2 à 1,6 rem fluide, bordure de 3px, double cadre : `outline` de 2px à 4px du bord) avec deux formes : plein et ocre brûlé pour « Bonne réponse », barré, en pointillés et incliné à l'inverse pour « Raté » ; jamais deux mots seuls pour deux issues. Il remplace tout message système pendant l'attente du dévoilement.
 
 ### Disclosure
 Les blocs repliables (`details`) montrent un chevron dessiné en CSS (bordure de 2px en ocre brûlé), qui pivote à l'ouverture.
@@ -227,7 +229,7 @@ Message de statut fixe en bas au centre (visible seulement s'il a du texte), ban
 - **Don't** ajouter d'ombre portée ni de dégradé.
 - **Don't** utiliser l'ocre #c58a00 pour du texte sur fond clair (contraste insuffisant).
 - **Don't** utiliser l'orange de marque (#fe8a18) ailleurs que dans le monogramme.
-- **Don't** poser un surtitre au-dessus d'un titre, ni un filet sur un seul côté d'un bloc arrondi (sauf le filet de tête des cartes de la famille).
+- **Don't** poser un surtitre au-dessus d'un titre, ni un filet sur un seul côté d'un bloc arrondi, ni d'encoches sur une carte sans souche.
 - **Don't** insérer du texte saisi par `innerHTML` (voir CLAUDE.md) ni animer en affichage adapté ou en mouvement réduit.
 
 ## Ajouts de la 5e passe
@@ -307,3 +309,24 @@ Message de statut fixe en bas au centre (visible seulement s'il a du texte), ban
 - Dévoilement côté joueur : le bandeau garde sa place sous la page (il ne pousse rien), plus présent et il arrive en tampon, sans animation si le mouvement est réduit.
 - Un champ en erreur le reste au focus ; la bordure des lignes de résultat est réservée partout, le texte ne bouge plus.
 - Écartés : un écran de dévoilement dédié ou pris au focus (il volerait la saisie en cours), pourcentage dès 2 réponses, bandeau « Voir la liste » (c'est l'alerte), gestes par joueur repliés, « Partager mon score », nom effectif des doublons (« Léa 2 »), page « Partie introuvable » avec champ code.
+
+## Ajouts de la 13e passe
+Écrite après coup d'après `src/style.css` et `src/views/admin.ts` : l'administration d'une partie démarrée tient en trois onglets.
+- **Trois onglets** « Questions », « Joueurs », « Réglages », dans une barre `nav.tabs` fixée en bas de l'écran (3,5 rem, trois colonnes). L'onglet courant (`aria-current="true"`) passe en ocre brûlé avec un filet d'ocre de 3px en haut. Les panneaux inactifs sont `hidden` ; l'onglet choisi est retenu d'un rendu à l'autre. Au-dessus des onglets : titre, code de la partie et progression (« Dévoilées : N sur M », une `progress` de 0,6 rem, ocre brûlé).
+- **Fond teinté.** Quand la page contient un panneau, le fond se teinte d'ocre à 5 % (`body:has(.panel)`) et les aides reprennent l'encre douce pour garder 4,5:1. La 14e passe a rendu ce fond gris froid sur toute l'app ; la teinte reste en plus sur cet écran.
+- **Panneau** (`.panel`) : surface, bordure de 1,5px, rayon de 1rem (0,75 rem depuis la 14e passe), marge intérieure 1 × 1,1 rem, titre h2 de 1,1 rem. Dans un panneau, les éléments d'une liste sont séparés par un filet de 1px, sans bordure autour. Un éditeur placé dans un panneau n'ajoute ni filet ni marge.
+- **Barre « Dévoiler »** : fixée juste au-dessus des onglets (`bottom: 3,5rem`), pleine largeur, sans arrondi ni bordure latérale. En brouillon, la barre « Démarrer » reste visible même quand un formulaire est ouvert, pour enchaîner les questions sans la perdre.
+- **Défilement.** La page garde 9 rem de marge sous le contenu, et `scroll-padding-bottom` vaut 12 rem : le focus clavier ne passe jamais sous les onglets ni sous la barre. Le pied de page et les réglages d'affichage gardent 3,5 rem de marge pour la même raison.
+- **Cartes de question** dans un onglet : marge intérieure réduite (1 rem), titre h3 de 1,05 rem, repli de détails sans marge haute.
+
+## Ajouts de la 14e passe
+Refonte visuelle en CSS seul (`src/style.css`) : le DOM et les tests de structure ne changent pas. Les passages d'ensemble ci-dessus (principes, couleurs, typographie, cartes, réponses, QR) ont été réécrits pour la refléter ; les passes 5 à 12 gardent leur texte d'origine, où « filet » et « soulignement » parlent de l'ancien décor. La 13e passe (écran de la partie en trois onglets) est dans `style.css` mais n'a pas de section ici.
+- **Le billet de tombola.** Une carte qui s'ouvre sur un titre h2 est un billet : une souche de 3,5 rem pour le titre, une ligne de déchirure en pointillés de 2px, deux encoches perforées (disques de 0,6 rem découpés par `mask` aux deux bords, à la hauteur de la déchirure). Les cartes qui s'ouvrent sur un h3 (questions de l'administration) n'ont plus de filet d'ocre : bordure de 1px, rayon de 0,75 rem, rien d'autre. Les encoches coupent la bordure à cet endroit, c'est voulu.
+- **Fond de page.** `--bg` passe à #e8ecef en clair (gris froid, volontairement pas crème) pour que les billets blancs se détachent ; le thème sombre est inchangé. Le pied de page prend l'encre douce (l'encre pâle n'atteint pas 4,5:1 sur ce fond).
+- **Titres.** h1 de 2 à 3,1 rem (fluide), 800, interligne 1.05, approche -0,03 em. Le soulignement et le filet sous le bloc cèdent la place à une barre d'ocre de 3,5 rem par 0,4 rem sous le titre (`h1::after`), aussi pour une question. Les h2 de billet font 1,3 rem en 800.
+- **Réponses lettrées.** Chaque choix porte sa lettre (A, B, C…) dans un rond de 2 rem, compteur CSS sur `fieldset.choices` ; le radio natif reste dans le DOM, invisible mais focalisable, et le focus entoure la ligne. Le choix retenu se remplit en ocre brûlé (texte `on-accent`), la lettre s'inverse : le geste est un coup de tampon. Hauteur minimale 3,5 rem, texte 1,1 rem.
+- **Tampon de verdict** : double cadre (`outline` de 2px à 4px du bord, de la couleur du tampon ; ocre brûlé pour « Bonne réponse », qui est plein).
+- **Résultats** : piste de 0,75 rem, libellé à 1,05 rem. **Billets de QR** : une déchirure en pointillés sépare le QR de la légende, numéro à 2 rem. À l'impression, fond blanc.
+- **Boutons** en 700 ; le bouton plein à 1,05 rem. Monogramme à 1,2 rem. Chapô de l'accueil à 1,2 rem, 34 rem au plus.
+- **Vérifié** : 564 tests unitaires et 25 tests e2e, dont axe-core en clair, en sombre et en affichage adapté. Captures regardées à 390 px : accueil (clair et sombre), question, administration (brouillon et partie démarrée), page du joueur après réponse. Pas regardés : administration en sombre, onglet Joueurs, planche de QR, impression.
+- Écartés : un en-tête noir pleine largeur (gabarit courant, et il casse la règle « la page reste neutre »), des ombres sous les billets (The Flat Rule), des encoches sur toutes les cartes (sans souche, elles ne disent rien).
