@@ -1,7 +1,8 @@
 import { LIMITS } from "../../shared/types";
 import type { AdminQuestion, AdminView, PlayerView } from "../../shared/types";
 import { CONFIRM_DELAY_MS, confirmButton } from "../components/confirmButton";
-import { qrBlock } from "../components/qrBlock";
+import { COPIED_MS, copyButton, shareButton } from "../components/linkActions";
+import { qrButton } from "../components/linkDialog";
 import { questionEditor } from "../components/questionEditor";
 import { resultList } from "../components/results";
 import { createGame } from "../lib/api";
@@ -20,41 +21,10 @@ export function isAdminView(view: PlayerView | AdminView): view is AdminView {
   return "leaderboardOpen" in view;
 }
 
-export const COPIED_MS = 2000;
+export { COPIED_MS };
 
-// Le bouton le dit lui-même (« Copié ✓ ») : l'annonce vocale seule ne se voit pas.
-function copyButton(label: string, text: string, onCopied?: () => void): HTMLButtonElement {
-  const button = h("button", { type: "button", class: "btn" }, label);
-  button.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      announce("Lien copié.");
-      onCopied?.();
-      button.textContent = "Copié ✓";
-      setTimeout(() => {
-        button.textContent = label;
-      }, COPIED_MS);
-    } catch {
-      announce("Copie impossible : sélectionne le lien et copie-le à la main.");
-    }
-  });
-  return button;
-}
-
-// Feuille de partage du téléphone (mail, notes, messages), là où elle existe.
-function shareButton(title: string, url: string, onShared: () => void): HTMLButtonElement | null {
-  if (typeof navigator.share !== "function") return null;
-  const button = h("button", { type: "button", class: "btn" }, "Partager");
-  button.addEventListener("click", () => {
-    onShared();
-    // Fermer la feuille sans choisir rejette la promesse : ce n'est pas une erreur.
-    navigator.share({ title, url }).catch(() => {});
-  });
-  return button;
-}
-
-function linkBody(label: string, url: string): Node[] {
-  return [qrBlock(url, `QR code : ${label}`), h("p", {}, h("code", {}, url)), copyButton("Copier le lien", url)];
+function linkBody(label: string, url: string): Child[] {
+  return [qrButton(url, label), h("p", {}, h("code", {}, url)), copyButton("Copier le lien", url), shareButton(label, url)];
 }
 
 function linkBlock(label: string, url: string): HTMLElement {
