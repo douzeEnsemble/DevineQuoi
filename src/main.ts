@@ -1,6 +1,6 @@
 import "./style.css";
 import { registerSW } from "virtual:pwa-register";
-import { prefsGroup } from "./components/prefs";
+import { prefsButton } from "./components/prefs";
 import { showUpdateBanner, watchOffline } from "./components/pwaBanner";
 import { applyAccessibilityPreference, getAccessibilityPreference } from "./lib/accessibilityPreference";
 import { GameConnection } from "./lib/connection";
@@ -21,7 +21,7 @@ applyTheme(getThemePreference());
 applyAccessibilityPreference(getAccessibilityPreference());
 
 const main = document.getElementById("main")!;
-document.getElementById("prefs")!.append(prefsGroup());
+document.getElementById("prefs")!.append(prefsButton());
 document.getElementById("version")!.textContent = appVersion;
 
 const deps: Deps = {

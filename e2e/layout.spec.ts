@@ -2,20 +2,19 @@ import { expect, test } from "@playwright/test";
 
 test.use({ viewport: { width: 390, height: 780 } });
 
-test("les réglages d'affichage sont nommés et ne recouvrent ni le contenu ni le pied de page", async ({ page }) => {
+test("les réglages sont un bouton en haut à droite qui ouvre un dialogue", async ({ page }) => {
   await page.goto("/");
-  // Les réglages sont repliés : on ouvre le bloc « Affichage ».
-  await page.getByText("Affichage : thème et texte adapté").click();
-  const themes = page.getByRole("group", { name: "Thème" });
-  await expect(themes.getByRole("button")).toHaveText(["Auto", "Clair", "Sombre"]);
-  await expect(page.getByRole("button", { name: "Affichage adapté" })).toBeVisible();
-  await themes.getByRole("button", { name: "Sombre" }).click();
-  await expect(themes.getByRole("button", { name: "Sombre" })).toHaveAttribute("aria-pressed", "true");
+  const button = page.getByRole("button", { name: "Apparence et accessibilité" });
+  const box = (await button.boundingBox())!;
+  expect(box.y).toBeLessThan(80);
+  expect(box.x + box.width).toBeGreaterThan(390 - 40);
+  await button.click();
+  const dialog = page.getByRole("dialog", { name: "Apparence et accessibilité" });
+  await expect(dialog.getByRole("radio")).toHaveCount(3);
+  await dialog.getByRole("radio", { name: "Sombre" }).check();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-
-  const prefs = (await page.locator(".prefs").boundingBox())!;
-  const main = (await page.locator("main").boundingBox())!;
-  const footer = (await page.locator(".site-footer").boundingBox())!;
-  expect(prefs.y).toBeGreaterThanOrEqual(main.y + main.height);
-  expect(footer.y).toBeGreaterThanOrEqual(prefs.y + prefs.height);
+  await expect(dialog.getByLabel("Affichage adapté")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(button).toBeFocused();
 });

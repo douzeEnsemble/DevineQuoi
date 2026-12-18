@@ -50,7 +50,7 @@ describe("routage", () => {
     const [root, deps] = mounts.home.mock.calls[0] as unknown as [HTMLElement, { navigate: (hash: string) => void }];
     expect(root).toBe(document.getElementById("main"));
     expect(document.getElementById("version")!.textContent).toBe("9.9.9-test");
-    expect(document.querySelector("#prefs .prefs")).not.toBeNull();
+    expect(document.querySelector("#prefs .prefs-btn")).not.toBeNull();
     expect(document.getElementById("status")!.textContent).toBe("");
     expect(document.activeElement).toBe(root);
     deps.navigate("#/p/ABC123");

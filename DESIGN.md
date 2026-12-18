@@ -117,7 +117,7 @@ components:
 
 **Creative North Star: "Le classeur à onglets, version ticket de rallye"**
 
-DevineQuoi est l'intercalaire ocre du classeur douzeEnsemble : la page reste neutre, claire ou sombre, et la couleur ne vit que dans l'onglet (barre d'ocre sous le titre, barre de résultat, choix retenu). Par-dessus ce cadre de famille, une signature propre au jeu : le billet de tombola. Les cartes à titre sont des billets à souche, ligne de déchirure et encoches ; les cartes de QR sont des billets en pointillés qu'on imprime et qu'on pose près des objets ; les résultats se lisent comme un décompte de suspense, sans effet.
+DevineQuoi est l'intercalaire ocre du classeur douzeEnsemble : la page reste neutre, claire ou sombre, et la couleur ne vit que dans l'onglet (barre d'ocre sous le titre, barre de résultat, choix retenu). Par-dessus ce cadre de famille, une signature propre au jeu : le billet de tombola. Les cartes sont des intercalaires à filet d'ocre, comme dans toute la famille ; les cartes de QR sont des billets en pointillés qu'on imprime et qu'on pose près des objets ; les résultats se lisent comme un décompte de suspense, sans effet.
 
 L'interface se tient dans la main, devant un objet, souvent à la lumière d'une soirée. Grandes cibles tactiles (3,25 rem pour une réponse), texte lisible d'un coup d'œil, un seul geste par écran. Les surfaces sont plates au repos : bordures, pointillés et encoches font toute la structure.
 
@@ -126,9 +126,9 @@ DevineQuoi ne ressemble pas à un gabarit SaaS, ni à une appli de quiz télévi
 **Key Characteristics:**
 - Un seul accent, l'ocre, jamais en grande surface.
 - Titres en Bricolage Grotesque très gras, texte en police système.
-- Plat : aucune ombre, bordures de 2px ; les cartes à titre sont des billets (souche, déchirure en pointillés, encoches).
+- Plat : aucune ombre, bordures de 2px ; les cartes ont le filet de tête de la famille, le billet est réservé aux QR et au ticket.
 - Boutons pilule ; l'action principale est pleine.
-- Thème Auto / Clair / Sombre et mode « affichage adapté » (texte à 118 %, contraste renforcé, sans animation), nommés en toutes lettres en pied de page.
+- Thème Auto / Clair / Sombre et mode « affichage adapté » (texte à 118 %, contraste renforcé, sans animation), réunis dans un dialogue en haut à droite.
 
 ## Colors
 
@@ -170,7 +170,7 @@ Une colonne centrée de 44 rem au plus, marge de 1 rem ; l'en-tête et le pied d
 
 ## Elevation & Depth
 
-Plat. La profondeur vient des bordures, du fond gris sous les billets blancs et des encoches, jamais d'ombres. Seule la tuile du monogramme porte un cerclage (`0 0 0 1px` bordure). Les éléments fixes (message de statut sous l'en-tête, bannière PWA) se distinguent par une bordure de 2px ocre brûlé. Les réglages d'affichage ne flottent plus : ils sont en pied de page.
+Plat. La profondeur vient des bordures, du fond gris sous les billets blancs et des encoches, jamais d'ombres. Seule la tuile du monogramme porte un cerclage (`0 0 0 1px` bordure). Les éléments fixes (message de statut sous l'en-tête, bannière PWA) se distinguent par une bordure de 2px ocre brûlé. Les réglages d'affichage sont dans l'en-tête, en haut à droite.
 
 ### Named Rules
 **The Flat Rule.** Aucune ombre portée : si un élément doit se détacher, il prend une bordure.
@@ -185,7 +185,7 @@ Trois rayons : 0,5 rem (champs, résultats, tuile), 0,75 rem (cartes, choix, ban
 Pilule, 2px de bordure, hauteur minimale 2,75 rem. Par défaut : surface, encre, bordure neutre ; au survol la bordure passe en ocre brûlé. **Principal** : fond et bordure ocre brûlé, texte `on-accent` (blanc en clair, #0f1419 en sombre) ; au survol, mélange à 85 % avec l'encre. Désactivé : opacité 0,6. Variante ronde (2,75 rem) pour les réglages.
 
 ### Cards
-Surface, bordure de 1px, rayon 0,75 rem, marge intérieure de 1,25 rem. Une carte qui s'ouvre sur un h2 est un **billet** : souche de 3,5 rem pour le titre (1,3 rem, 800), ligne de déchirure en pointillés de 2px, deux encoches de 0,6 rem découpées par `mask` à la hauteur de la déchirure. Les cartes à h3 n'ont aucun filet de tête. Variante « lien d'organisateur » : bordure pleine de 2px en ocre brûlé et fond teinté d'ocre à 10 % (jamais un filet d'un seul côté), toujours repliée en `details` juste sous le code de la partie, avant comme après le démarrage.
+Bordure de 1px, filet supérieur de 4px à l'ocre, fond teinté d'ocre à 10 % sur la surface, rayon 0,75 rem, marge intérieure de 1,25 rem. Le titre h2 de la carte fait 1,3 rem, 800. Le billet à souche et encoches n'existe plus sur les cartes. Variante « lien d'organisateur » : bordure pleine de 2px en ocre brûlé et fond teinté d'ocre à 10 % (jamais un filet d'un seul côté), toujours repliée en `details` juste sous le code de la partie, avant comme après le démarrage.
 
 ### Inputs
 Bordure de 2px, rayon 0,5 rem, hauteur 2,75 rem au moins, étiquette en gras au-dessus. Cases à cocher de 1,4 rem, `accent-color` ocre brûlé (les réponses du joueur ont leur propre composant, plus bas).
@@ -212,7 +212,7 @@ Billet à bordure en pointillés, QR centré sur fond blanc, numéro en grand (B
 Les blocs repliables (`details`) montrent un chevron dessiné en CSS (bordure de 2px en ocre brûlé), qui pivote à l'ouverture.
 
 ### Status, banner, preferences
-Message de statut fixe en bas au centre (visible seulement s'il a du texte), bannière PWA en haut. Les réglages d'affichage sont deux boutons pilule nommés (« Thème : Auto », « Affichage adapté ») en pied de page, avant la mention de version.
+Message de statut fixe en bas au centre (visible seulement s'il a du texte), bannière PWA en haut. Les réglages d'affichage sont un bouton rond de 2,75 rem en haut à droite, dans l'en-tête, qui ouvre un dialogue « Apparence et accessibilité » : trois segments Auto / Clair / Sombre et la case « Affichage adapté ». Chaque choix s'applique tout de suite ; Échap, la croix et le fond ferment, le focus revient au bouton.
 
 ## Do's and Don'ts
 
@@ -229,7 +229,7 @@ Message de statut fixe en bas au centre (visible seulement s'il a du texte), ban
 - **Don't** ajouter d'ombre portée ni de dégradé.
 - **Don't** utiliser l'ocre #c58a00 pour du texte sur fond clair (contraste insuffisant).
 - **Don't** utiliser l'orange de marque (#fe8a18) ailleurs que dans le monogramme.
-- **Don't** poser un surtitre au-dessus d'un titre, ni un filet sur un seul côté d'un bloc arrondi, ni d'encoches sur une carte sans souche.
+- **Don't** poser un surtitre au-dessus d'un titre.
 - **Don't** insérer du texte saisi par `innerHTML` (voir CLAUDE.md) ni animer en affichage adapté ou en mouvement réduit.
 
 ## Ajouts de la 5e passe
@@ -321,7 +321,7 @@ Message de statut fixe en bas au centre (visible seulement s'il a du texte), ban
 
 ## Ajouts de la 14e passe
 Refonte visuelle en CSS seul (`src/style.css`) : le DOM et les tests de structure ne changent pas. Les passages d'ensemble ci-dessus (principes, couleurs, typographie, cartes, réponses, QR) ont été réécrits pour la refléter ; les passes 5 à 12 gardent leur texte d'origine, où « filet » et « soulignement » parlent de l'ancien décor. La 13e passe (écran de la partie en trois onglets) est dans `style.css` mais n'a pas de section ici.
-- **Le billet de tombola.** Une carte qui s'ouvre sur un titre h2 est un billet : une souche de 3,5 rem pour le titre, une ligne de déchirure en pointillés de 2px, deux encoches perforées (disques de 0,6 rem découpés par `mask` aux deux bords, à la hauteur de la déchirure). Les cartes qui s'ouvrent sur un h3 (questions de l'administration) n'ont plus de filet d'ocre : bordure de 1px, rayon de 0,75 rem, rien d'autre. Les encoches coupent la bordure à cet endroit, c'est voulu.
+- **Le billet de tombola (remplacé sur les cartes par le filet de tête, voir « Ajouts de l'alignement famille »).** Une carte qui s'ouvre sur un titre h2 est un billet : une souche de 3,5 rem pour le titre, une ligne de déchirure en pointillés de 2px, deux encoches perforées (disques de 0,6 rem découpés par `mask` aux deux bords, à la hauteur de la déchirure). Les cartes qui s'ouvrent sur un h3 (questions de l'administration) n'ont plus de filet d'ocre : bordure de 1px, rayon de 0,75 rem, rien d'autre. Les encoches coupent la bordure à cet endroit, c'est voulu.
 - **Fond de page.** `--bg` passe à #e8ecef en clair (gris froid, volontairement pas crème) pour que les billets blancs se détachent ; le thème sombre est inchangé. Le pied de page prend l'encre douce (l'encre pâle n'atteint pas 4,5:1 sur ce fond).
 - **Titres.** h1 de 2 à 3,1 rem (fluide), 800, interligne 1.05, approche -0,03 em. Le soulignement et le filet sous le bloc cèdent la place à une barre d'ocre de 3,5 rem par 0,4 rem sous le titre (`h1::after`), aussi pour une question. Les h2 de billet font 1,3 rem en 800.
 - **Réponses lettrées.** Chaque choix porte sa lettre (A, B, C…) dans un rond de 2 rem, compteur CSS sur `fieldset.choices` ; le radio natif reste dans le DOM, invisible mais focalisable, et le focus entoure la ligne. Le choix retenu se remplit en ocre brûlé (texte `on-accent`), la lettre s'inverse : le geste est un coup de tampon. Hauteur minimale 3,5 rem, texte 1,1 rem.
@@ -330,3 +330,7 @@ Refonte visuelle en CSS seul (`src/style.css`) : le DOM et les tests de structur
 - **Boutons** en 700 ; le bouton plein à 1,05 rem. Monogramme à 1,2 rem. Chapô de l'accueil à 1,2 rem, 34 rem au plus.
 - **Vérifié** : 564 tests unitaires et 25 tests e2e, dont axe-core en clair, en sombre et en affichage adapté. Captures regardées à 390 px : accueil (clair et sombre), question, administration (brouillon et partie démarrée), page du joueur après réponse. Pas regardés : administration en sombre, onglet Joueurs, planche de QR, impression.
 - Écartés : un en-tête noir pleine largeur (gabarit courant, et il casse la règle « la page reste neutre »), des ombres sous les billets (The Flat Rule), des encoches sur toutes les cartes (sans souche, elles ne disent rien).
+
+## Ajouts de l'alignement famille
+- Les cartes reprennent le filet de tête de 4px et la teinte à 10 % de l'ocre ; le billet à souche et encoches est retiré des cartes, il reste aux QR et au ticket de réponse.
+- Les réglages passent en haut à droite, dans un dialogue unique (thème et affichage adapté). L'affichage adapté reste un seul réglage, non découpé en trois comme dans les autres applications.

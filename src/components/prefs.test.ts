@@ -1,43 +1,71 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { prefsGroup } from "./prefs";
+import { prefsButton } from "./prefs";
 
 afterEach(() => {
   vi.unstubAllGlobals();
   localStorage.clear();
+  document.body.innerHTML = "";
   document.documentElement.removeAttribute("data-theme");
   document.documentElement.removeAttribute("data-a11y");
 });
 
-describe("prefsGroup", () => {
-  it("regroupe le thème et l'affichage adapté dans un groupe nommé", () => {
-    const group = prefsGroup();
-    expect(group.getAttribute("role")).toBe("group");
-    expect(group.getAttribute("aria-label")).toBe("Réglages d'affichage");
-    expect(group.className).toBe("prefs");
-    // Repliés dans un seul bloc : « Affichage ».
-    expect(group.children).toHaveLength(1);
-    expect(group.querySelector("details.prefs-panel > summary")!.textContent).toBe("Affichage : thème et texte adapté");
-    expect(group.querySelectorAll("button")).toHaveLength(4);
+function open() {
+  const button = prefsButton();
+  document.body.append(button);
+  button.click();
+  return button;
+}
+const dialog = () => document.querySelector<HTMLElement>(".prefs-dialog")!;
+const themes = () => Array.from(document.querySelectorAll<HTMLInputElement>(".theme-segment input"));
+const adapted = () => document.querySelector<HTMLInputElement>(".prefs-option input")!;
+const press = (key: string, init: KeyboardEventInit = {}) => document.dispatchEvent(new KeyboardEvent("keydown", { key, ...init }));
+
+describe("prefsButton", () => {
+  it("est un bouton rond nommé qui annonce un dialogue", () => {
+    const button = prefsButton();
+    expect(button.getAttribute("aria-label")).toBe("Apparence et accessibilité");
+    expect(button.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(document.querySelector(".prefs-dialog")).toBeNull();
   });
 
-  it("propose les trois thèmes côte à côte, dit lequel est choisi et l'applique", () => {
-    const group = prefsGroup();
-    const [auto, light, dark] = Array.from(group.querySelectorAll<HTMLButtonElement>(".theme-choice button"));
-    expect([auto.textContent, light.textContent, dark.textContent]).toEqual(["Auto", "Clair", "Sombre"]);
-    expect([auto, light, dark].map((button) => button.getAttribute("aria-pressed"))).toEqual(["true", "false", "false"]);
-    dark.click();
+  it("ouvre un dialogue modal qui prend le focus", () => {
+    open();
+    expect(dialog().getAttribute("role")).toBe("dialog");
+    expect(dialog().getAttribute("aria-modal")).toBe("true");
+    expect(document.activeElement).toBe(dialog());
+    expect(document.querySelector("#prefs-title")!.textContent).toBe("Apparence et accessibilité");
+  });
+
+  it("propose les trois thèmes, dit lequel est choisi et l'applique", () => {
+    open();
+    const [auto, light, dark] = themes();
+    expect(Array.from(document.querySelectorAll(".theme-segment span")).map((s) => s.textContent)).toEqual(["Auto", "Clair", "Sombre"]);
+    expect([auto, light, dark].map((i) => i.checked)).toEqual([true, false, false]);
+    dark.checked = true;
+    dark.dispatchEvent(new Event("change"));
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
-    expect([auto, light, dark].map((button) => button.getAttribute("aria-pressed"))).toEqual(["false", "false", "true"]);
-    light.click();
+    light.dispatchEvent(new Event("change"));
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
-    auto.click();
+    auto.dispatchEvent(new Event("change"));
     expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
-    expect(auto.getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("dit en infobulle ce que l'appareil impose en Auto : sombre ou clair", () => {
-    const titles = () => Array.from(prefsGroup().querySelectorAll<HTMLButtonElement>(".theme-choice button")).map((button) => button.title);
+  it("reprend les préférences enregistrées", () => {
+    localStorage.setItem("dq:a11y", "true");
+    localStorage.setItem("dq:theme", "dark");
+    open();
+    expect(adapted().checked).toBe(true);
+    expect(themes().map((i) => i.checked)).toEqual([false, false, true]);
+  });
+
+  it("dit en infobulle ce que l'appareil impose en Auto", () => {
+    const titles = () => {
+      open();
+      const result = Array.from(document.querySelectorAll<HTMLElement>(".theme-segment")).map((l) => l.title);
+      document.body.innerHTML = "";
+      return result;
+    };
     vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("dark") }));
     expect(titles()).toEqual(["Suit l'appareil (sombre)", "", ""]);
     vi.stubGlobal("matchMedia", () => ({ matches: false }));
@@ -45,29 +73,52 @@ describe("prefsGroup", () => {
   });
 
   it("active et désactive l'affichage adapté", () => {
-    const a11y = prefsGroup().querySelector<HTMLButtonElement>(".prefs-body > button")!;
-    expect(a11y.getAttribute("aria-pressed")).toBe("false");
-    expect(a11y.textContent).toBe("Affichage adapté : désactivé");
-    a11y.click();
-    expect(a11y.textContent).toBe("Affichage adapté : activé");
-    expect(a11y.getAttribute("aria-pressed")).toBe("true");
+    open();
+    adapted().checked = true;
+    adapted().dispatchEvent(new Event("change"));
     expect(document.documentElement.hasAttribute("data-a11y")).toBe(true);
-    a11y.click();
-    expect(a11y.getAttribute("aria-pressed")).toBe("false");
+    adapted().checked = false;
+    adapted().dispatchEvent(new Event("change"));
     expect(document.documentElement.hasAttribute("data-a11y")).toBe(false);
   });
 
-  it("reprend les préférences enregistrées", () => {
-    localStorage.setItem("dq:a11y", "true");
-    localStorage.setItem("dq:theme", "dark");
-    const group = prefsGroup();
-    expect(group.querySelector(".prefs-body > button")!.getAttribute("aria-pressed")).toBe("true");
-    expect(Array.from(group.querySelectorAll(".theme-choice button")).map((button) => button.getAttribute("aria-pressed"))).toEqual(["false", "false", "true"]);
+  it("se ferme par le bouton, par Échap ou par le fond, et rend le focus au bouton", () => {
+    const button = open();
+    document.querySelector<HTMLButtonElement>(".prefs-close")!.click();
+    expect(document.querySelector(".prefs-overlay")).toBeNull();
+    expect(document.activeElement).toBe(button);
+    button.click();
+    press("Escape");
+    expect(document.querySelector(".prefs-overlay")).toBeNull();
+    button.click();
+    dialog().click();
+    expect(document.querySelector(".prefs-overlay")).not.toBeNull();
+    document.querySelector<HTMLElement>(".prefs-overlay")!.click();
+    expect(document.querySelector(".prefs-overlay")).toBeNull();
+    press("Escape");
   });
-});
 
-describe("structure", () => {
-  it("a une structure exacte", () => {
-    expect(prefsGroup().outerHTML).toMatchInlineSnapshot(`"<div class="prefs" role="group" aria-label="Réglages d'affichage"><details class="prefs-panel"><summary>Affichage : thème et texte adapté</summary><div class="prefs-body"><div class="theme-choice" role="group" aria-label="Thème"><button type="button" class="btn" title="Suit l'appareil (clair)" aria-pressed="true">Auto</button><button type="button" class="btn" title="" aria-pressed="false">Clair</button><button type="button" class="btn" title="" aria-pressed="false">Sombre</button></div><button type="button" class="btn" aria-pressed="false" title="Texte plus grand, contraste renforcé, animations réduites">Affichage adapté : désactivé</button></div></details></div>"`);
+  it("garde le focus dans le dialogue avec Tab et Maj+Tab", () => {
+    open();
+    const close = document.querySelector<HTMLElement>(".prefs-close")!;
+    const last = adapted();
+    last.focus();
+    const forward = new KeyboardEvent("keydown", { key: "Tab", cancelable: true });
+    document.dispatchEvent(forward);
+    expect(forward.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(close);
+    const back = new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, cancelable: true });
+    document.dispatchEvent(back);
+    expect(document.activeElement).toBe(last);
+    dialog().focus();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, cancelable: true }));
+    expect(document.activeElement).toBe(last);
+    // Au milieu, Tab suit son cours.
+    themes()[0].focus();
+    const middle = new KeyboardEvent("keydown", { key: "Tab", cancelable: true });
+    document.dispatchEvent(middle);
+    expect(middle.defaultPrevented).toBe(false);
+    press("a");
+    expect(document.querySelector(".prefs-overlay")).not.toBeNull();
   });
 });

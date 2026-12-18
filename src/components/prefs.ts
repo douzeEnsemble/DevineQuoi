@@ -3,52 +3,72 @@ import { h } from "../lib/dom";
 import { getThemePreference, setThemePreference, themeLabel } from "../lib/theme";
 import type { ThemePreference } from "../lib/theme";
 
-// Réglages d'affichage en pied de page, à part de la navigation (A11Y-11) :
-// thème Auto / Clair / Sombre, trois choix visibles, et réglages d'accessibilité
-// (texte plus grand, contraste renforcé, animations réduites — voir style.css, [data-a11y]).
-// En Auto, on dit ce que l'appareil impose : passer d'« Auto » à « Clair » sur un
-// appareil clair ne change rien à l'écran, et le libellé doit alors l'expliquer.
+// Réglages d'affichage, comme dans toute la famille douzeEnsemble : un bouton rond en haut
+// à droite de chaque écran ouvre un seul dialogue, thème Auto / Clair / Sombre et « Affichage adapté »
+// (texte plus grand, contraste renforcé, animations réduites : voir style.css, [data-a11y]).
+// Chaque choix s'applique tout de suite et se garde sur l'appareil.
 const THEMES: ThemePreference[] = ["system", "light", "dark"];
+const FOCUSABLE = "button, input";
 
-function themeText(preference: ThemePreference): string {
-  const label = themeLabel(preference);
-  return label;
-}
+const TITLE = "Apparence et accessibilité";
 
-// En Auto, ce que l'appareil impose reste dit, en infobulle : le bouton garde la même largeur que les deux autres.
+// En Auto, ce que l'appareil impose reste dit, en infobulle : le segment garde la même largeur que les deux autres.
 function themeTitle(preference: ThemePreference): string {
   return preference === "system" ? `Suit l'appareil (${window.matchMedia("(prefers-color-scheme: dark)").matches ? "sombre" : "clair"})` : "";
 }
 
-// L'état est dit en toutes lettres, comme pour le thème : une teinte ne suffit pas.
-function a11yText(enabled: boolean): string {
-  return `Affichage adapté : ${enabled ? "activé" : "désactivé"}`;
+export function prefsButton(): HTMLButtonElement {
+  const button = h("button", { type: "button", class: "prefs-btn", "aria-label": TITLE, "aria-haspopup": "dialog", title: TITLE }, h("span", { "aria-hidden": "true" }, "◐"));
+  button.addEventListener("click", () => openPrefs(button));
+  return button;
 }
 
-export function prefsGroup(): HTMLElement {
-  const choices = THEMES.map((preference) => h("button", { type: "button", class: "btn", title: themeTitle(preference) }, themeText(preference)));
-  const showTheme = (current: ThemePreference) => choices.forEach((button, index) => button.setAttribute("aria-pressed", String(THEMES[index] === current)));
-  choices.forEach((button, index) =>
-    button.addEventListener("click", () => {
-      setThemePreference(THEMES[index]);
-      showTheme(THEMES[index]);
-    }),
-  );
-  showTheme(getThemePreference());
+export function openPrefs(opener: HTMLElement): void {
+  const segments = THEMES.map((preference) => {
+    const input = h("input", { type: "radio", name: "theme", value: preference });
+    input.checked = preference === getThemePreference();
+    input.addEventListener("change", () => setThemePreference(preference));
+    return h("label", { class: "theme-segment", title: themeTitle(preference) }, input, h("span", {}, themeLabel(preference)));
+  });
+  const adapted = h("input", { type: "checkbox" });
+  adapted.checked = getAccessibilityPreference();
+  adapted.addEventListener("change", () => setAccessibilityPreference(adapted.checked));
 
-  const a11y = h(
-    "button",
-    { type: "button", class: "btn", "aria-pressed": String(getAccessibilityPreference()), title: "Texte plus grand, contraste renforcé, animations réduites" },
-    a11yText(getAccessibilityPreference()),
+  const close = h("button", { type: "button", class: "prefs-close", "aria-label": "Fermer" }, h("span", { "aria-hidden": "true" }, "×"));
+  const dialog = h(
+    "div",
+    { class: "prefs-dialog", role: "dialog", "aria-modal": "true", "aria-labelledby": "prefs-title", tabindex: "-1" },
+    close,
+    h("h2", { id: "prefs-title" }, TITLE),
+    h("fieldset", { class: "theme-segments" }, h("legend", { class: "sr-only" }, "Thème"), ...segments),
+    h("label", { class: "prefs-option" }, adapted, h("span", {}, h("strong", {}, "Affichage adapté"), h("span", { class: "hint" }, "Texte plus grand, contraste renforcé, animations réduites"))),
   );
-  a11y.addEventListener("click", () => {
-    const enabled = a11y.getAttribute("aria-pressed") !== "true";
-    setAccessibilityPreference(enabled);
-    a11y.setAttribute("aria-pressed", String(enabled));
-    a11y.textContent = a11yText(enabled);
+  const overlay = h("div", { class: "prefs-overlay" }, dialog);
+
+  function shut(): void {
+    overlay.remove();
+    document.removeEventListener("keydown", onKey);
+    opener.focus();
+  }
+  function onKey(event: KeyboardEvent): void {
+    if (event.key === "Escape") return shut();
+    if (event.key !== "Tab") return;
+    // Le focus reste dans le dialogue : Tab depuis le dernier champ revient au premier, et inversement.
+    const fields = dialog.querySelectorAll<HTMLElement>(FOCUSABLE);
+    const first = fields[0];
+    const last = fields[fields.length - 1];
+    const edge = event.shiftKey ? first : last;
+    if (document.activeElement === edge || document.activeElement === dialog) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  }
+  document.addEventListener("keydown", onKey);
+  close.addEventListener("click", shut);
+  overlay.addEventListener("click", (event) => {
+    if (event.target === overlay) shut();
   });
 
-  // Repliés : trois réglages qu'on touche une fois ne prennent pas la place d'un bouton d'action sur chaque écran.
-  const panel = h("details", { class: "prefs-panel" }, h("summary", {}, "Affichage : thème et texte adapté"), h("div", { class: "prefs-body" }, h("div", { class: "theme-choice", role: "group", "aria-label": "Thème" }, ...choices), a11y));
-  return h("div", { class: "prefs", role: "group", "aria-label": "Réglages d'affichage" }, panel);
+  document.body.append(overlay);
+  dialog.focus();
 }
