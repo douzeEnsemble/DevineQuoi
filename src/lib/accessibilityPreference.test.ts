@@ -12,12 +12,17 @@ describe("accessibilityPreference", () => {
     ATTRIBUTES.forEach((name) => document.documentElement.removeAttribute(name));
   });
 
-  it("désactive tout par défaut, et pour toute valeur illisible ou ancienne", () => {
+  it("désactive tout par défaut, et pour toute valeur illisible", () => {
     expect(getAccessibilityPreference()).toEqual(NONE);
-    for (const raw of ["true", "false", "null", "1", "on", "", "{", '{"largeText":"oui"}']) {
+    for (const raw of ["false", "null", "1", "on", "", "{", '{"largeText":"oui"}']) {
       localStorage.setItem("dq:a11y", raw);
       expect(getAccessibilityPreference()).toEqual(NONE);
     }
+  });
+
+  it("lit l'ancien « true » comme les trois réglages activés", () => {
+    localStorage.setItem("dq:a11y", "true");
+    expect(getAccessibilityPreference()).toEqual({ largeText: true, highContrast: true, reduceMotion: true });
   });
 
   it("lit chaque réglage séparément", () => {
