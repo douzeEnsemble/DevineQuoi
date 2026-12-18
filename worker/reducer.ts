@@ -32,7 +32,7 @@ export function isAdminMessage(msg: ClientMessage): boolean {
 
 // Le joueur que désigne cet identifiant, une fois les fusions appliquées.
 export function resolveId<T extends string | null>(state: GameState, playerId: T): T | string {
-  return playerId === null ? playerId : (state.aliases?.[playerId] ?? playerId);
+  return state.aliases?.[playerId as string] ?? playerId;
 }
 
 function clean(value: unknown, max: number): string | null {

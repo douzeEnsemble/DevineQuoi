@@ -327,11 +327,11 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
   }
 
   // « Léa 2 » est probablement « Léa » revenue par un navigateur temporaire : ces pseudos-là passent en tête des fusions proposées.
-  const baseName = (name: string) => name.replace(/ \d+$/, "").toLowerCase();
+  const baseName = (name: string) => name.replace(/ \d+$/, "");
   function mergeChoices(view: AdminView, player: AdminView["players"][number]): HTMLElement | false {
     const others = view.players.filter((other) => other.name !== player.name);
     if (others.length === 0) return false;
-    const likely = (other: { name: string }) => baseName(other.name) === baseName(player.name);
+    const likely = (other: { name: string }) => baseName(other.name).localeCompare(baseName(player.name), undefined, { sensitivity: "accent" }) === 0;
     const ordered = [...others.filter(likely), ...others.filter((other) => !likely(other))];
     return h(
       "details",

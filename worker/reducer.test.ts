@@ -618,6 +618,18 @@ describe("mergePlayers", () => {
     ]);
   });
 
+  it("ne touche pas aux réponses des autres joueurs", () => {
+    const state = twoPlayers();
+    applyMessage(state, { type: "join", playerId: "player-0000000003", name: "Tom" });
+    applyMessage(state, { type: "answer", playerId: "player-0000000003", questionId: "q1abcd", choice: 2 });
+    applyMessage(state, { type: "answer", playerId: P2, questionId: "q1abcd", choice: 1 });
+    applyMessage(state, { type: "mergePlayers", from: "Léa 2", into: "Léa" });
+    expect(state.answers).toEqual([
+      { questionId: "q1abcd", playerId: "player-0000000003", choice: 2 },
+      { questionId: "q1abcd", playerId: P1, choice: 1 },
+    ]);
+  });
+
   it("garde l'appareil de l'ancien pseudo relié au joueur conservé : il répond sans se réinscrire", () => {
     const state = twoPlayers();
     applyMessage(state, { type: "mergePlayers", from: "Léa 2", into: "Léa" });
@@ -633,7 +645,9 @@ describe("mergePlayers", () => {
     applyMessage(state, { type: "join", playerId: "player-0000000003", name: "Tom" });
     applyMessage(state, { type: "join", playerId: "player-0000000004", name: "Zoé" });
     applyMessage(state, { type: "mergePlayers", from: "Zoé", into: "Tom" });
-    applyMessage(state, { type: "mergePlayers", from: "Léa 2", into: "Tom" });
+    applyMessage(state, { type: "mergePlayers", from: "Léa 2", into: "Léa" });
+    // Une fusion ne touche pas aux liens des autres joueurs.
+    expect(state.aliases).toEqual({ "player-0000000004": "player-0000000003", [P2]: P1 });
     applyMessage(state, { type: "mergePlayers", from: "Tom", into: "Léa" });
     expect(state.aliases).toEqual({ [P2]: P1, "player-0000000003": P1, "player-0000000004": P1 });
   });

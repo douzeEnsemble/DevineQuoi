@@ -408,6 +408,23 @@ describe("partie démarrée", () => {
     expect(connection.send).toHaveBeenCalledExactlyOnceWith({ type: "mergePlayers", from: "Léa 2", into: "Léa" });
   });
 
+  it("range les fusions proposées : pseudos voisins d'abord, sans tenir compte de la casse ni du numéro", () => {
+    mount();
+    const names = (list: string[], row: number) => {
+      connection.emitView(started({ players: list.map((name) => ({ name, answered: 0 })) }));
+      return Array.from(body().querySelectorAll("ul.players > li")[row].querySelectorAll("details .actions button")).map((b) => b.textContent);
+    };
+    expect(names(["Zoé", "Toto", "toto 2"], 2)).toEqual(["Dans Toto", "Dans Zoé"]);
+    expect(names(["Léa 2 3", "Zoé", "Léa", "Léa 2 5"], 0)).toEqual(["Dans Léa 2 5", "Dans Zoé", "Dans Léa"]);
+    expect(names(["Zoé", "Tom", "Léa 12", "Léa"], 2)).toEqual(["Dans Léa", "Dans Zoé", "Dans Tom"]);
+  });
+
+  it("a une structure exacte pour la fusion", () => {
+    mount();
+    connection.emitView(started({ players: [{ name: "Léa", answered: 0 }, { name: "Tom", answered: 0 }] }));
+    expect(body().querySelector("ul.players > li > details")!.outerHTML).toBe('<details class="more"><summary>Fusionner Léa avec…</summary><p class="hint">Ses réponses passent au joueur choisi (qui garde les siennes en cas de doublon) et « Léa » disparaît de la liste.</p><div class="actions"><button type="button" class="btn" aria-label="Dans Tom (Léa dans Tom)">Dans Tom</button></div></details>');
+  });
+
   it("ne propose pas de fusion à un joueur seul", () => {
     mount();
     connection.emitView(started({ players: [{ name: "Léa", answered: 0 }] }));
