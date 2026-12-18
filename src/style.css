@@ -59,27 +59,29 @@
   --ring: #8fb4f2;
 }
 
-/* Affichage adapté : texte plus grand, contraste renforcé, animations réduites. */
-:root[data-a11y] {
-  font-size: 118%;
+/* Trois réglages indépendants (voir accessibilityPreference.ts). Texte plus grand : tout est en rem, la racine grossit en cascade. */
+:root[data-large-text] { font-size: 125%; }
+
+/* Contraste élevé : ocre brûlé plus sombre, bordures renforcées, texte pâle remplacé par le texte doux. */
+:root[data-high-contrast] {
   --accent-ink: #6b4800;
   --border: #5b636d;
   --text-pale: var(--text-soft);
 }
-:root[data-a11y][data-theme="dark"] {
+:root[data-high-contrast][data-theme="dark"] {
   --accent-ink: #e6c27a;
   --border: #9aa3ad;
 }
 /* Thème Auto sur un appareil sombre : sans attribut data-theme, les mêmes valeurs claires s'appliquent. */
 @media (prefers-color-scheme: dark) {
-  :root[data-a11y]:not([data-theme="light"]) {
+  :root[data-high-contrast]:not([data-theme="light"]) {
     --accent-ink: #e6c27a;
     --border: #9aa3ad;
   }
 }
-:root[data-a11y] *,
-:root[data-a11y] *::before,
-:root[data-a11y] *::after {
+:root[data-reduce-motion] *,
+:root[data-reduce-motion] *::before,
+:root[data-reduce-motion] *::after {
   animation: none !important;
   transition: none !important;
 }
@@ -781,10 +783,9 @@ fieldset.choices { counter-reset: choice; }
 .theme-segment input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .theme-segment:has(input:checked) { background: var(--accent-ink); color: var(--on-accent); font-weight: 700; }
 .theme-segment:has(input:focus-visible) { outline: 3px solid var(--ring); outline-offset: 2px; }
-.prefs-option { display: flex; gap: 0.75rem; align-items: flex-start; min-height: 2.75rem; cursor: pointer; }
-.prefs-option input { flex: none; width: 1.4rem; height: 1.4rem; margin: 0.15rem 0 0; accent-color: var(--accent-ink); }
-.prefs-option .hint { display: block; margin: 0.15rem 0 0; }
+.prefs-options { list-style: none; margin: 0; padding: 0; }
+.prefs-option { display: flex; gap: 0.75rem; align-items: center; min-height: 2.75rem; cursor: pointer; }
+.prefs-option input { flex: none; width: 1.4rem; height: 1.4rem; margin: 0; accent-color: var(--accent-ink); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .prefs-btn { display: grid; place-items: center; }
 .prefs-icon { width: 1.25rem; height: 1.25rem; border: 2px solid currentColor; border-radius: 50%; background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
-.prefs-option .hint { font-weight: 400; }

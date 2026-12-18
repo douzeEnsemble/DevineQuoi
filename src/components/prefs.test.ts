@@ -7,7 +7,7 @@ afterEach(() => {
   localStorage.clear();
   document.body.innerHTML = "";
   document.documentElement.removeAttribute("data-theme");
-  document.documentElement.removeAttribute("data-a11y");
+  ["data-large-text", "data-high-contrast", "data-reduce-motion"].forEach((name) => document.documentElement.removeAttribute(name));
 });
 
 function open() {
@@ -18,7 +18,13 @@ function open() {
 }
 const dialog = () => document.querySelector<HTMLElement>(".prefs-dialog")!;
 const themes = () => Array.from(document.querySelectorAll<HTMLInputElement>(".theme-segment input"));
-const adapted = () => document.querySelector<HTMLInputElement>(".prefs-option input")!;
+const options = () => Array.from(document.querySelectorAll<HTMLInputElement>(".prefs-option input"));
+const adapted = () => options()[2];
+const flags = () => ["data-large-text", "data-high-contrast", "data-reduce-motion"].map((name) => document.documentElement.hasAttribute(name));
+const toggle = (input: HTMLInputElement, checked: boolean) => {
+  input.checked = checked;
+  input.dispatchEvent(new Event("change"));
+};
 const press = (key: string, init: KeyboardEventInit = {}) => document.dispatchEvent(new KeyboardEvent("keydown", { key, ...init }));
 
 describe("prefsButton", () => {
@@ -52,10 +58,10 @@ describe("prefsButton", () => {
   });
 
   it("reprend les préférences enregistrées", () => {
-    localStorage.setItem("dq:a11y", "true");
+    localStorage.setItem("dq:a11y", '{"highContrast":true,"reduceMotion":true}');
     localStorage.setItem("dq:theme", "dark");
     open();
-    expect(adapted().checked).toBe(true);
+    expect(options().map((i) => i.checked)).toEqual([false, true, true]);
     expect(themes().map((i) => i.checked)).toEqual([false, false, true]);
   });
 
@@ -72,14 +78,21 @@ describe("prefsButton", () => {
     expect(titles()).toEqual(["Suit l'appareil (clair)", "", ""]);
   });
 
-  it("active et désactive l'affichage adapté", () => {
+  it("propose trois réglages nommés, indépendants", () => {
     open();
-    adapted().checked = true;
-    adapted().dispatchEvent(new Event("change"));
-    expect(document.documentElement.hasAttribute("data-a11y")).toBe(true);
-    adapted().checked = false;
-    adapted().dispatchEvent(new Event("change"));
-    expect(document.documentElement.hasAttribute("data-a11y")).toBe(false);
+    expect(Array.from(document.querySelectorAll(".prefs-option strong")).map((s) => s.textContent)).toEqual(["Texte plus grand", "Contraste élevé", "Réduire les animations"]);
+    const [text, contrast, motion] = options();
+    toggle(text, true);
+    expect(flags()).toEqual([true, false, false]);
+    toggle(contrast, true);
+    expect(flags()).toEqual([true, true, false]);
+    toggle(motion, true);
+    expect(flags()).toEqual([true, true, true]);
+    toggle(text, false);
+    toggle(motion, false);
+    expect(flags()).toEqual([false, true, false]);
+    toggle(contrast, false);
+    expect(flags()).toEqual([false, false, false]);
   });
 
   it("se ferme par le bouton, par Échap ou par le fond, et rend le focus au bouton", () => {
@@ -142,6 +155,6 @@ describe("structure", () => {
     vi.stubGlobal("matchMedia", () => ({ matches: false }));
     const button = open();
     expect(button.outerHTML).toMatchInlineSnapshot(`"<button type="button" class="prefs-btn" aria-label="Apparence et accessibilité" aria-haspopup="dialog" title="Apparence et accessibilité"><span class="prefs-icon" aria-hidden="true"></span></button>"`);
-    expect(document.querySelector(".prefs-overlay")!.outerHTML).toMatchInlineSnapshot(`"<div class="prefs-overlay"><div class="prefs-dialog" role="dialog" aria-modal="true" aria-labelledby="prefs-title" tabindex="-1"><button type="button" class="prefs-close" aria-label="Fermer"><span aria-hidden="true">×</span></button><h2 id="prefs-title">Apparence et accessibilité</h2><fieldset class="theme-segments"><legend class="sr-only">Thème</legend><label class="theme-segment" title="Suit l'appareil (clair)"><input type="radio" name="theme" value="system"><span>Auto</span></label><label class="theme-segment" title=""><input type="radio" name="theme" value="light"><span>Clair</span></label><label class="theme-segment" title=""><input type="radio" name="theme" value="dark"><span>Sombre</span></label></fieldset><label class="prefs-option"><input type="checkbox"><span><strong>Affichage adapté</strong><span class="hint">Texte plus grand, contraste renforcé, animations réduites</span></span></label></div></div>"`);
+    expect(document.querySelector(".prefs-overlay")!.outerHTML).toMatchInlineSnapshot(`"<div class="prefs-overlay"><div class="prefs-dialog" role="dialog" aria-modal="true" aria-labelledby="prefs-title" tabindex="-1"><button type="button" class="prefs-close" aria-label="Fermer"><span aria-hidden="true">×</span></button><h2 id="prefs-title">Apparence et accessibilité</h2><fieldset class="theme-segments"><legend class="sr-only">Thème</legend><label class="theme-segment" title="Suit l'appareil (clair)"><input type="radio" name="theme" value="system"><span>Auto</span></label><label class="theme-segment" title=""><input type="radio" name="theme" value="light"><span>Clair</span></label><label class="theme-segment" title=""><input type="radio" name="theme" value="dark"><span>Sombre</span></label></fieldset><ul class="prefs-options"><li><label class="prefs-option"><input type="checkbox"><strong>Texte plus grand</strong></label></li><li><label class="prefs-option"><input type="checkbox"><strong>Contraste élevé</strong></label></li><li><label class="prefs-option"><input type="checkbox"><strong>Réduire les animations</strong></label></li></ul></div></div>"`);
   });
 });

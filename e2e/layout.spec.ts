@@ -13,7 +13,9 @@ test("les réglages sont un bouton en haut à droite qui ouvre un dialogue", asy
   await expect(dialog.getByRole("radio")).toHaveCount(3);
   await dialog.getByRole("radio", { name: "Sombre" }).check();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(dialog.getByLabel("Affichage adapté")).toBeVisible();
+  await expect(dialog.getByRole("checkbox")).toHaveCount(3);
+  await dialog.getByLabel("Texte plus grand").check();
+  await expect(page.locator("html")).toHaveAttribute("data-large-text", "");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(button).toBeFocused();

@@ -2,12 +2,18 @@ import { getAccessibilityPreference, setAccessibilityPreference } from "../lib/a
 import { h } from "../lib/dom";
 import { getThemePreference, setThemePreference, themeLabel } from "../lib/theme";
 import type { ThemePreference } from "../lib/theme";
+import type { AccessibilityPreference } from "../lib/accessibilityPreference";
 
 // Réglages d'affichage, comme dans toute la famille douzeEnsemble : un bouton rond en haut
-// à droite de chaque écran ouvre un seul dialogue, thème Auto / Clair / Sombre et « Affichage adapté »
-// (texte plus grand, contraste renforcé, animations réduites : voir style.css, [data-a11y]).
+// à droite de chaque écran ouvre un seul dialogue : thème Auto / Clair / Sombre et trois réglages
+// d'accessibilité indépendants (voir style.css, [data-large-text], [data-high-contrast], [data-reduce-motion]).
 // Chaque choix s'applique tout de suite et se garde sur l'appareil.
 const THEMES: ThemePreference[] = ["system", "light", "dark"];
+const OPTIONS: { key: keyof AccessibilityPreference; label: string }[] = [
+  { key: "largeText", label: "Texte plus grand" },
+  { key: "highContrast", label: "Contraste élevé" },
+  { key: "reduceMotion", label: "Réduire les animations" },
+];
 const FOCUSABLE = "button, input";
 
 const TITLE = "Apparence et accessibilité";
@@ -30,9 +36,12 @@ export function openPrefs(opener: HTMLElement): void {
     input.addEventListener("change", () => setThemePreference(preference));
     return h("label", { class: "theme-segment", title: themeTitle(preference) }, input, h("span", {}, themeLabel(preference)));
   });
-  const adapted = h("input", { type: "checkbox" });
-  adapted.checked = getAccessibilityPreference();
-  adapted.addEventListener("change", () => setAccessibilityPreference(adapted.checked));
+  const options = OPTIONS.map(({ key, label }) => {
+    const input = h("input", { type: "checkbox" });
+    input.checked = getAccessibilityPreference()[key];
+    input.addEventListener("change", () => setAccessibilityPreference({ ...getAccessibilityPreference(), [key]: input.checked }));
+    return h("li", {}, h("label", { class: "prefs-option" }, input, h("strong", {}, label)));
+  });
 
   const close = h("button", { type: "button", class: "prefs-close", "aria-label": "Fermer" }, h("span", { "aria-hidden": "true" }, "×"));
   const dialog = h(
@@ -41,7 +50,7 @@ export function openPrefs(opener: HTMLElement): void {
     close,
     h("h2", { id: "prefs-title" }, TITLE),
     h("fieldset", { class: "theme-segments" }, h("legend", { class: "sr-only" }, "Thème"), ...segments),
-    h("label", { class: "prefs-option" }, adapted, h("span", {}, h("strong", {}, "Affichage adapté"), h("span", { class: "hint" }, "Texte plus grand, contraste renforcé, animations réduites"))),
+    h("ul", { class: "prefs-options" }, ...options),
   );
   const overlay = h("div", { class: "prefs-overlay" }, dialog);
 

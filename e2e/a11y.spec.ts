@@ -62,9 +62,9 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
-test("axe : affichage adapté activé", async ({ page }) => {
+test("axe : les trois réglages d'accessibilité activés", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Apparence et accessibilité" }).click();
-  await page.getByLabel("Affichage adapté").check();
+  for (const name of ["Texte plus grand", "Contraste élevé", "Réduire les animations"]) await page.getByLabel(name).check();
   expect(await violations(page)).toEqual([]);
 });

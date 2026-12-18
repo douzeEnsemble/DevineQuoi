@@ -128,7 +128,7 @@ DevineQuoi ne ressemble pas à un gabarit SaaS, ni à une appli de quiz télévi
 - Titres en Bricolage Grotesque très gras, texte en police système.
 - Plat : aucune ombre, bordures de 2px ; les cartes ont le filet de tête de la famille, le billet est réservé aux QR et au ticket.
 - Boutons pilule ; l'action principale est pleine.
-- Thème Auto / Clair / Sombre et mode « affichage adapté » (texte à 118 %, contraste renforcé, sans animation), réunis dans un dialogue en haut à droite.
+- Thème Auto / Clair / Sombre et trois réglages d'accessibilité indépendants (texte plus grand à 125 %, contraste élevé, animations réduites), réunis dans un dialogue en haut à droite.
 
 ## Colors
 
@@ -212,14 +212,14 @@ Billet à bordure en pointillés, QR centré sur fond blanc, numéro en grand (B
 Les blocs repliables (`details`) montrent un chevron dessiné en CSS (bordure de 2px en ocre brûlé), qui pivote à l'ouverture.
 
 ### Status, banner, preferences
-Message de statut fixe en bas au centre (visible seulement s'il a du texte), bannière PWA en haut. Les réglages d'affichage sont un bouton rond de 2,75 rem en haut à droite, dans l'en-tête, qui ouvre un dialogue « Apparence et accessibilité » : trois segments Auto / Clair / Sombre et la case « Affichage adapté ». Chaque choix s'applique tout de suite ; Échap, la croix et le fond ferment, le focus revient au bouton.
+Message de statut fixe en bas au centre (visible seulement s'il a du texte), bannière PWA en haut. Les réglages d'affichage sont un bouton rond de 2,75 rem en haut à droite, dans l'en-tête, qui ouvre un dialogue « Apparence et accessibilité » : trois segments Auto / Clair / Sombre et trois cases : « Texte plus grand », « Contraste élevé », « Réduire les animations ». Chaque choix s'applique tout de suite ; Échap, la croix et le fond ferment, le focus revient au bouton.
 
 ## Do's and Don'ts
 
 ### Do:
 - **Do** passer le texte et les actions en ocre brûlé (#8a5d00 / #d9a441) ; garder l'ocre #c58a00 pour les filets, soulignements et barres.
 - **Do** garder des cibles tactiles d'au moins 2,75 rem, 3,25 rem pour une réponse.
-- **Do** fournir chaque couleur en jour et en nuit, et un état en affichage adapté.
+- **Do** fournir chaque couleur en jour et en nuit, et une valeur en contraste élevé.
 - **Do** montrer un état de chargement quand une action attend le serveur (le serveur fait foi).
 - **Do** demander une confirmation en deux temps, toujours au même gabarit « Confirmer : <action> », pour tout geste définitif (valider une réponse, dévoiler, exclure, supprimer) : 4 secondes côté organisateur (un double appui de moins de 0,4 s est ignoré côté joueur), 8 côté joueur, avec une annonce si le délai expire.
 - **Do** isoler les actions irréversibles de l'organisateur sous « Fin de soirée », loin de ce qui sert pendant la soirée.
@@ -230,7 +230,7 @@ Message de statut fixe en bas au centre (visible seulement s'il a du texte), ban
 - **Don't** utiliser l'ocre #c58a00 pour du texte sur fond clair (contraste insuffisant).
 - **Don't** utiliser l'orange de marque (#fe8a18) ailleurs que dans le monogramme.
 - **Don't** poser un surtitre au-dessus d'un titre.
-- **Don't** insérer du texte saisi par `innerHTML` (voir CLAUDE.md) ni animer en affichage adapté ou en mouvement réduit.
+- **Don't** insérer du texte saisi par `innerHTML` (voir CLAUDE.md) ni animer quand « Réduire les animations » est coché ou en mouvement réduit.
 
 ## Ajouts de la 5e passe
 - Le bouton armé d'une confirmation montre son décompte : contour de 3px et barre de 4px qui se vide sur la durée du délai.
@@ -257,7 +257,7 @@ Message de statut fixe en bas au centre (visible seulement s'il a du texte), ban
 - Écran du pseudo : un coup d'œil de spectateur dit quelle partie on rejoint, ou signale qu'elle n'existe pas. L'accueil explique un code invalide sous le champ.
 - Fin de partie : le tampon de rang ouvre la page (plein pour la 1re place, simple contour ensuite) ; les égalités se disent « à égalité ». La liste des questions reprend « Question N », comme le QR code ; une seule pastille par ligne.
 - Le bandeau de dévoilement s'ouvre sur un petit tampon. « Passer le téléphone à un autre joueur » est sur le billet ; « Changer de joueur (tu es X) » nomme le joueur courant.
-- « Affichage adapté : activé/désactivé » dit son état. Les barres de résultat sont en ocre brûlé (contraste ≥ 3:1). Plancher du tampon de verdict : 1,2 rem (clamp 1,2 à 1,6 rem).
+- Les trois réglages d'accessibilité sont des cases à cocher nommées : leur état se voit et se lit. Les barres de résultat sont en ocre brûlé (contraste ≥ 3:1). Plancher du tampon de verdict : 1,2 rem (clamp 1,2 à 1,6 rem).
 
 ## Ajouts de la 8e passe
 - Barre du bas de l'organisateur : masquée pendant qu'un formulaire est ouvert et pendant qu'un autre bouton est armé. La prochaine question n'a plus de « Dévoiler » sur sa carte (badge « Prochaine à dévoiler »), la barre s'en charge.
@@ -333,4 +333,5 @@ Refonte visuelle en CSS seul (`src/style.css`) : le DOM et les tests de structur
 
 ## Ajouts de l'alignement famille
 - Les cartes reprennent le filet de tête de 4px et la teinte à 10 % de l'ocre ; le billet à souche et encoches est retiré des cartes, il reste aux QR et au ticket de réponse.
-- Les réglages passent en haut à droite, dans un dialogue unique (thème et affichage adapté). L'affichage adapté reste un seul réglage, non découpé en trois comme dans les autres applications.
+- Les réglages passent en haut à droite, dans un dialogue unique (thème et affichage adapté).
+- L'ancien « Affichage adapté » est découpé en trois réglages indépendants, comme dans les autres applications : `data-large-text` (125 %), `data-high-contrast`, `data-reduce-motion`. Ils sont enregistrés ensemble en JSON sous `dq:a11y` ; l'ancienne valeur « true » est ignorée, tout repart désactivé.
