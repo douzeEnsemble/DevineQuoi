@@ -203,10 +203,10 @@ export function applyMessage(state: GameState, msg: ClientMessage): Result {
       if (!question) return fail("unknown_question");
       if (question.closed) return fail("closed");
       if (!isIndex(msg.choice, question.answers.length)) return fail("invalid");
-      if (state.answers.some((answer) => answer.playerId === msg.playerId && answer.questionId === msg.questionId)) {
-        return fail("already_answered");
-      }
-      state.answers.push({ questionId: msg.questionId, playerId: msg.playerId, choice: msg.choice });
+      // Tant que la question est ouverte, une nouvelle réponse remplace la précédente.
+      const previous = state.answers.find((answer) => answer.playerId === msg.playerId && answer.questionId === msg.questionId);
+      if (previous) previous.choice = msg.choice;
+      else state.answers.push({ questionId: msg.questionId, playerId: msg.playerId, choice: msg.choice });
       return ok();
     }
   }

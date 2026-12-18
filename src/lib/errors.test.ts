@@ -15,7 +15,6 @@ const CODES: Record<ErrorCode, string> = {
   banned: "L'organisateur t'a retiré de cette partie.",
   full: "La partie est complète.",
   closed: "Les réponses à cette question sont fermées.",
-  already_answered: "Tu as déjà répondu à cette question.",
 };
 
 describe("errorText", () => {

@@ -525,12 +525,23 @@ describe("answer", () => {
     expect(state.answers).toEqual([]);
   });
 
-  it("refuse une seconde réponse à la même question, mais accepte une autre question", () => {
+  it("remplace la réponse précédente tant que la question est ouverte, sans toucher aux autres", () => {
     const state = joined();
     applyMessage(state, answer(0));
-    expect(error(state, answer(1))).toBe("already_answered");
+    expect(error(state, answer(1))).toBe("ok");
     expect(error(state, answer(1, { questionId: "q2abcd" }))).toBe("ok");
-    expect(state.answers.map((a) => a.choice)).toEqual([0, 1]);
+    expect(state.answers).toEqual([
+      { questionId: "q1abcd", playerId: P1, choice: 1 },
+      { questionId: "q2abcd", playerId: P1, choice: 1 },
+    ]);
+  });
+
+  it("refuse de changer une réponse une fois la question fermée", () => {
+    const state = joined();
+    applyMessage(state, answer(0));
+    state.questions[0].closed = true;
+    expect(error(state, answer(1))).toBe("closed");
+    expect(state.answers.map((a) => a.choice)).toEqual([0]);
   });
 
   it("accepte la même question d'un autre joueur", () => {

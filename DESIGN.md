@@ -224,7 +224,7 @@ Message de statut fixe en bas au centre (visible seulement s'il a du texte), ban
 - **Do** garder des cibles tactiles d'au moins 2,75 rem, 3,25 rem pour une réponse.
 - **Do** fournir chaque couleur en jour et en nuit, et une valeur en contraste élevé.
 - **Do** montrer un état de chargement quand une action attend le serveur (le serveur fait foi).
-- **Do** demander une confirmation en deux temps, toujours au même gabarit « Confirmer : <action> », pour tout geste définitif (valider une réponse, dévoiler, exclure, supprimer) : 4 secondes côté organisateur (un double appui de moins de 0,4 s est ignoré côté joueur), 8 côté joueur, avec une annonce si le délai expire.
+- **Do** demander une confirmation en deux temps, toujours au même gabarit « Confirmer : <action> », pour tout geste définitif de l'organisateur (dévoiler, exclure, supprimer) : 4 secondes. La réponse d'un joueur n'en demande pas, puisqu'elle reste modifiable tant que la question est ouverte.
 - **Do** isoler les actions irréversibles de l'organisateur sous « Fin de soirée », loin de ce qui sert pendant la soirée.
 - **Do** faire dire à chaque bouton ce qu'il fait ; un réglage garde son nom et son état visibles.
 
