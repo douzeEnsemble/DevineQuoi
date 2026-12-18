@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { GAME_GONE_CLOSE_CODE } from "../shared/types";
 import type { ErrorCode, GameState, ServerMessage } from "../shared/types";
 import { applyMessage, createGame } from "./reducer";
 import { notifyAll, parseEndpoint } from "./push";
@@ -94,6 +95,7 @@ export class GameRoom extends DurableObject<Env> {
 
     const msg = authorize(attachment, value);
     if (typeof msg === "string") return this.sendError(ws, msg);
+    if (msg.type === "deleteGame") return this.erase();
     const result = applyMessage(this.game, msg);
     if (!result.ok) return this.sendError(ws, result.error);
     await this.persist();
@@ -113,7 +115,12 @@ export class GameRoom extends DurableObject<Env> {
 
   // Rétention : la partie disparaît 30 jours après la dernière activité.
   async alarm(): Promise<void> {
-    for (const ws of this.ctx.getWebSockets()) ws.close(1000, "partie supprimée");
+    await this.erase();
+  }
+
+  // Suppression, par l'organisateur ou par la rétention : les connexions apprennent que la partie n'existe plus.
+  private async erase(): Promise<void> {
+    for (const ws of this.ctx.getWebSockets()) ws.close(GAME_GONE_CLOSE_CODE, "partie supprimée");
     await this.ctx.storage.deleteAll();
     this.game = null;
     this.meta = null;

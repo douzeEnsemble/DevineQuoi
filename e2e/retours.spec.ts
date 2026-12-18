@@ -165,3 +165,24 @@ test("on duplique une partie démarrée : mêmes questions, nouveaux QR codes, b
   await openTab(admin, "Joueurs");
   await expect(admin.getByRole("heading", { name: "Joueurs (1)" })).toBeVisible();
 });
+
+test("on supprime une partie : l'organisateur et les joueurs connectés le voient, le lien ne mène plus nulle part", async ({ page, browser }) => {
+  const { admin, adminUrl } = await createGame(page, "À effacer");
+  await addQuestion(admin, "Quel animal ?", ["Un chat", "Un chien"], { correct: 1 });
+  await startGame(admin);
+  const url = await questionUrl(admin, 0);
+  const player = await newPlayer(browser);
+  await joinAs(player, url, "Léa");
+
+  await openTab(admin, "Réglages");
+  await admin.getByRole("button", { name: "Supprimer la partie" }).click();
+  await admin.getByRole("button", { name: "Confirmer : supprimer la partie" }).click();
+  await expect(admin.getByRole("heading", { level: 1, name: "Partie supprimée" })).toBeVisible();
+  // Le joueur connecté apprend que la partie n'existe plus, sans réessayer en boucle.
+  await expect(player.getByRole("heading", { name: "Partie introuvable" })).toBeVisible();
+  // Ni le lien d'organisateur ni le lien de la question ne répondent plus.
+  await admin.goto("/");
+  await expect(admin.getByText("À effacer")).toHaveCount(0);
+  await admin.goto(adminUrl);
+  await expect(admin.getByRole("heading", { level: 1, name: "Partie introuvable" })).toBeVisible();
+});

@@ -63,6 +63,9 @@ export interface GameState {
   navigation?: boolean;
 }
 
+// Code de fermeture d'une connexion dont la partie n'existe plus (supprimée ou arrivée au bout de sa rétention) : le client ne se reconnecte pas.
+export const GAME_GONE_CLOSE_CODE = 4004;
+
 export type ClientMessage =
   | { type: "setTitle"; title: string }
   | { type: "setNavigation"; allowed: boolean }
@@ -77,6 +80,7 @@ export type ClientMessage =
   | { type: "openLeaderboard" }
   | { type: "kickPlayer"; name: string }
   | { type: "clearAnswers"; name: string }
+  | { type: "deleteGame" }
   | { type: "join"; playerId: string; name: string }
   | { type: "answer"; playerId: string; questionId: string; choice: number };
 

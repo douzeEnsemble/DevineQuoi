@@ -1,8 +1,19 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { notificationsEnabled, ownedGames, playedGames, rememberOwned, rememberPlayed, setNotificationsEnabled } from "./games";
+import { forgetOwned, notificationsEnabled, ownedGames, playedGames, rememberOwned, rememberPlayed, setNotificationsEnabled } from "./games";
 
 afterEach(() => localStorage.clear());
+
+describe("forgetOwned", () => {
+  it("retire une partie organisée et garde les autres", () => {
+    rememberOwned({ code: "AAAAAA", token: "t1", title: "Un" });
+    rememberOwned({ code: "BBBBBB", token: "t2", title: "Deux" });
+    forgetOwned("AAAAAA");
+    expect(ownedGames()).toEqual([{ code: "BBBBBB", token: "t2", title: "Deux" }]);
+    forgetOwned("ZZZZZZ");
+    expect(ownedGames()).toHaveLength(1);
+  });
+});
 
 describe("parties organisées", () => {
   it("garde le jeton, la plus récente en premier, sans doublon", () => {

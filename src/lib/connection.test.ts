@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { GAME_GONE_CLOSE_CODE } from "../../shared/types";
 import { gameTitle } from "./api";
 import { GameConnection } from "./connection";
 
@@ -190,6 +191,24 @@ describe("partie introuvable", () => {
     await vi.advanceTimersByTimeAsync(20000);
     expect(gameTitle).toHaveBeenCalledWith("ABC123");
     expect(gone).toHaveBeenCalledOnce();
+    expect(FakeSocket.instances).toHaveLength(1);
+  });
+
+  it("ne vérifie ni ne réessaie quand le serveur ferme la connexion parce que la partie est supprimée", async () => {
+    vi.mocked(gameTitle).mockClear();
+    const connection = new GameConnection("ABC123", HELLO);
+    const gone = vi.fn();
+    const status = vi.fn();
+    connection.onGone(gone);
+    connection.onStatus(status);
+    connection.connect();
+    last().open();
+    last().emit("message", message({ type: "state", view: { title: "Rallye" } }));
+    last().emit("close", { code: GAME_GONE_CLOSE_CODE });
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(gone).toHaveBeenCalledOnce();
+    expect(status).toHaveBeenLastCalledWith(false);
+    expect(gameTitle).not.toHaveBeenCalled();
     expect(FakeSocket.instances).toHaveLength(1);
   });
 

@@ -94,6 +94,7 @@ describe("isAdminMessage", () => {
     expect(isAdminMessage({ type: "start" })).toBe(true);
     expect(isAdminMessage({ type: "kickPlayer", name: "a" })).toBe(true);
     expect(isAdminMessage({ type: "clearAnswers", name: "a" })).toBe(true);
+    expect(isAdminMessage({ type: "deleteGame" })).toBe(true);
     expect(isAdminMessage({ type: "moveQuestion", id: "q", direction: "up" })).toBe(true);
   });
 });
@@ -314,6 +315,15 @@ describe("moveQuestion", () => {
   it("refuse une question inconnue, ou après démarrage", () => {
     expect(error(three(), { type: "moveQuestion", id: "inconnue", direction: "up" })).toBe("unknown_question");
     expect(error(started(), { type: "moveQuestion", id: "q1abcd", direction: "down" })).toBe("started");
+  });
+});
+
+describe("deleteGame", () => {
+  it("laisse l'état intact : c'est la coque qui efface le stockage", () => {
+    const state = joined();
+    const before = structuredClone(state);
+    expect(error(state, { type: "deleteGame" })).toBe("ok");
+    expect(state).toEqual(before);
   });
 });
 
