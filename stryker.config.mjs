@@ -8,6 +8,8 @@
 // src/lib/pushBrowser.ts (colle sur les API du navigateur).
 export const targets = {
   'src/components/confirmButton.ts': ['src/components/confirmButton.test.ts'],
+  'src/components/linkActions.ts': ['src/components/linkActions.test.ts'],
+  'src/components/linkDialog.ts': ['src/components/linkDialog.test.ts'],
   'src/components/notifyPanel.ts': ['src/components/notifyPanel.test.ts'],
   'src/components/playerSwitcher.ts': ['src/components/playerSwitcher.test.ts'],
   'src/components/prefs.ts': ['src/components/prefs.test.ts'],
