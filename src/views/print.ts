@@ -3,6 +3,8 @@ import { h, replaceChildren } from "../lib/dom";
 import { routeHash, routeUrl } from "../lib/route";
 import { isAdminView } from "./admin";
 import type { Deps } from "./deps";
+import { md } from "../lib/markdown";
+import type { Child } from "../lib/dom";
 
 // Planche de QR codes à imprimer et à poser sur les objets : une carte par
 // question, plus une pour rejoindre la partie. Seul le contenu de .sheet
@@ -22,19 +24,19 @@ export function mountPrint(root: HTMLElement, code: string, token: string, deps:
     print.addEventListener("click", () => window.print());
     // Un billet : le numéro en grand, l'invitation à scanner. Le texte de la
     // question reste facultatif (.with-text) : posé près de l'objet, il peut donner un indice.
-    const card = (qr: HTMLElement, title: string, invite: string, text: string, place = "") =>
+    const card = (qr: HTMLElement, title: string, invite: string, text: Child[], place = "") =>
       h(
         "figure",
         { class: "qr-card" },
         qr,
-        h("figcaption", {}, h("strong", { class: "qr-number" }, title), h("span", { class: "qr-invite" }, invite), h("span", { class: "qr-text" }, text), place && h("span", { class: "qr-place" }, `Objet : ${place}`), h("span", { class: "qr-code" }, `${view.title} · ${code}`)),
+        h("figcaption", {}, h("strong", { class: "qr-number" }, title), h("span", { class: "qr-invite" }, invite), h("span", { class: "qr-text" }, ...text), place && h("span", { class: "qr-place" }, `Objet : ${place}`), h("span", { class: "qr-code" }, `${view.title} · ${code}`)),
       );
     const sheet = h(
       "div",
       { class: "sheet" },
-      card(qrBlock(routeUrl({ name: "game", code }), "QR code pour rejoindre la partie"), "Rejoindre", "Scanne pour rejoindre la partie", view.title),
+      card(qrBlock(routeUrl({ name: "game", code }), "QR code pour rejoindre la partie"), "Rejoindre", "Scanne pour rejoindre la partie", [view.title]),
       ...view.questions.map((question, index) =>
-        card(qrBlock(routeUrl({ name: "question", code, questionId: question.id }), `QR code de la question ${index + 1}`), `Question ${index + 1}`, "Scanne pour répondre", question.text, question.place),
+        card(qrBlock(routeUrl({ name: "question", code, questionId: question.id }), `QR code de la question ${index + 1}`), `Question ${index + 1}`, "Scanne pour répondre", md(question.text), question.place),
       ),
     );
     const withText = h("input", { id: "with-text", type: "checkbox" });

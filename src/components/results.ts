@@ -1,5 +1,6 @@
 import { percent } from "../lib/percent";
 import { h } from "../lib/dom";
+import { md } from "../lib/markdown";
 
 export interface ResultOptions {
   correct: number | null;
@@ -23,7 +24,7 @@ export function resultList(answers: string[], counts: number[], { correct, mine,
       return h(
         "li",
         { class: `result${index === correct ? " is-correct" : ""}${index === mine ? " is-mine" : ""}` },
-        h("span", { class: "result-label" }, answer),
+        h("span", { class: "result-label" }, ...md(answer)),
         (index === correct || index === mine) && h("span", { class: "result-tags" }, index === correct && h("span", { class: "badge" }, "✓ Bonne réponse"), index === mine && h("span", { class: "badge" }, "Ta réponse")),
         h("span", { class: "result-track", "aria-hidden": "true" }, h("span", { class: "result-bar", style: `--w:${share}%` })),
         h("span", { class: "result-count" }, `${counts[index]} (${share} %)`),

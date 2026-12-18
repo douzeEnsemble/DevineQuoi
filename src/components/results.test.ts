@@ -58,3 +58,9 @@ describe("résultats : classe has-correct", () => {
   });
 });
 
+describe("résultats : mise en forme", () => {
+  it("met en forme les réponses", () => {
+    const list = resultList(["Un **chat**", "Un __chien__"], [0, 0], { correct: null, mine: null });
+    expect(Array.from(list.querySelectorAll(".result-label")).map((label) => label.innerHTML)).toEqual(["Un <strong>chat</strong>", "Un <u>chien</u>"]);
+  });
+});

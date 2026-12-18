@@ -13,6 +13,7 @@ import { forgetOwned, rememberOwned } from "../lib/games";
 import { markOwnerKeySaved, ownerKeySaved } from "../lib/memo";
 import { ordinal, ranked } from "../lib/rank";
 import { questionId } from "../lib/id";
+import { md } from "../lib/markdown";
 import { fr } from "../lib/typo";
 import { routeHash, routeUrl } from "../lib/route";
 import type { Deps } from "./deps";
@@ -39,15 +40,15 @@ function gameCode(code: string, more = ""): HTMLElement {
 const KIND = { quiz: "Quiz", poll: "Sondage" };
 
 // Ce qu'on veut lire d'un coup d'œil sur une carte : la bonne réponse, ou la fin d'un sondage.
-function situation(question: AdminQuestion): string | null {
-  if (question.correct !== null) return `Bonne réponse : ${question.answers[question.correct]}`;
-  return question.revealed ? "Sondage dévoilé." : null;
+function situation(question: AdminQuestion): Child[] | null {
+  if (question.correct !== null) return ["Bonne réponse : ", ...md(question.answers[question.correct])];
+  return question.revealed ? ["Sondage dévoilé."] : null;
 }
 
 // Une ligne pour relire une question en préparation : la bonne réponse, ou seulement le nombre de réponses d'un sondage.
-function draftSummary(question: AdminQuestion): string {
+function draftSummary(question: AdminQuestion): Child[] {
   const count = `${question.answers.length} réponses`;
-  return question.correct === null ? count : `Bonne réponse : ${question.answers[question.correct]} · ${count}`;
+  return question.correct === null ? [count] : ["Bonne réponse : ", ...md(question.answers[question.correct]), ` · ${count}`];
 }
 
 // Trois états, dits en une phrase : fermer n'est pas dévoiler.
@@ -213,11 +214,11 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
           return h(
             "li",
             { class: "card", "data-question": question.id },
-            h("h3", {}, fr(`Question ${index + 1} · ${question.text}`)),
+            h("h3", {}, fr(`Question ${index + 1} · `), ...md(question.text)),
             h("p", {}, h("span", { class: "badge" }, KIND[question.kind]), question.shuffle && " ", question.shuffle && h("span", { class: "badge" }, "Réponses mélangées")),
             question.place && h("p", { class: "hint" }, `Objet : ${question.place}`),
             // Une ligne suffit pour relire la question ; toutes les réponses sont sous « Modifier ».
-            h("p", { class: "hint" }, draftSummary(question)),
+            h("p", { class: "hint" }, ...draftSummary(question)),
             h(
               "div",
               { class: "actions" },
@@ -279,7 +280,7 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
         return h(
           "li",
           { class: index === nextIndex ? "card is-next" : "card", "data-question": question.id },
-          h("h3", {}, fr(`Question ${index + 1} · ${question.text}`)),
+          h("h3", {}, fr(`Question ${index + 1} · `), ...md(question.text)),
           h(
             "p",
             {},
@@ -292,7 +293,7 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
           ),
           question.place && h("p", { class: "hint" }, `Objet : ${question.place}`),
           // La ligne de situation est toujours là : la bonne réponse se lit sans rien ouvrir.
-          situation(question) && h("p", { class: "hint" }, situation(question)),
+          situation(question) && h("p", { class: "hint" }, ...situation(question)!),
           // Un seul repli par carte : les gestes rares (corriger, fermer, dévoiler dans le désordre), la répartition et le QR code.
           h(
             "details",

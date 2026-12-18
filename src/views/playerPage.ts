@@ -10,6 +10,7 @@ import { addProfile, currentProfile } from "../lib/profiles";
 import type { Profile } from "../lib/profiles";
 import type { ClientMessage } from "../../shared/types";
 import type { Deps } from "./deps";
+import { plain } from "../lib/markdown";
 
 export interface PlayerPageSpec {
   code: string;
@@ -92,10 +93,10 @@ function connectPlayer(root: HTMLElement, spec: PlayerPageSpec, profile: Profile
   let shownKey: string | null = null;
 
   trackPlayer(connection, profile, (view) => {
-    for (const question of newlyRevealed(previous, view)) announce(`Résultat dévoilé : ${question.text}`, spec.banner !== undefined);
+    for (const question of newlyRevealed(previous, view)) announce(`Résultat dévoilé : ${plain(question.text)}`, spec.banner !== undefined);
     for (const question of reopened(previous, view)) reopenedIds.add(question.id);
     const waiting = view.questions.filter((question) => reopenedIds.has(question.id) && question.choice === null && !question.closed);
-    notice.textContent = waiting.length === 0 ? "" : `L'organisateur a rouvert ta réponse : réponds de nouveau à ${waiting.map((question) => `« ${question.text} »`).join(", ")}.`;
+    notice.textContent = waiting.length === 0 ? "" : `L'organisateur a rouvert ta réponse : réponds de nouveau à ${waiting.map((question) => `« ${plain(question.text)} »`).join(", ")}.`;
     previous = view;
     rememberPlayed({ code: view.code, title: view.title });
     document.title = `${spec.title(view)} · DevineQuoi`;
