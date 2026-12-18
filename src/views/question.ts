@@ -20,17 +20,20 @@ export function nextQuestion(view: PlayerView, currentId?: string): PlayerQuesti
   return view.questions.find((question) => question.id !== currentId && question.choice === null && !question.closed);
 }
 
+// Question ouverte, sans réponse, qui suit celle-ci dans l'ordre (en repartant du début au besoin) : celle qu'on propose en la passant.
+export function skipTarget(view: PlayerView, currentId: string): PlayerQuestion | undefined {
+  const at = view.questions.findIndex((question) => question.id === currentId);
+  const ordered = [...view.questions.slice(at + 1), ...view.questions.slice(0, at)];
+  return ordered.find((question) => question.choice === null && !question.closed);
+}
+
 // Ordre dans lequel ce joueur voit les réponses (indices d'origine).
 function displayOrder(question: PlayerQuestion, code: string): number[] {
   return question.shuffle ? answerOrder(code, question.id, question.answers.length) : question.answers.map((_, index) => index);
 }
 
 const SUBMIT_LABEL = "Valider ma réponse";
-// Plus long que pour l'organisateur : on laisse le temps de relire sa réponse.
-const EXPIRED_MESSAGE = "Confirmation expirée : valide de nouveau pour envoyer ta réponse.";
-export const DOUBLE_TAP_MS = 400;
 export const SEND_TIMEOUT_MS = 8000;
-export const ANSWER_CONFIRM_DELAY_MS = 8000;
 
 function answerForm(question: PlayerQuestion, order: number[], send: (index: number) => void): HTMLFormElement {
   const submit = h("button", { type: "submit", class: "btn primary" }, SUBMIT_LABEL);
@@ -49,26 +52,10 @@ function answerForm(question: PlayerQuestion, order: number[], send: (index: num
     ),
     missing,
     submit,
-    h("p", { class: "hint" }, "Tu ne pourras plus la changer. Le résultat sera dévoilé plus tard par l'organisateur."),
+    h("p", { class: "hint" }, "Tu pourras la changer tant que la question est ouverte. Le résultat sera dévoilé plus tard par l'organisateur."),
   );
-  // Réponse définitive : un premier appui demande confirmation (un doigt trop vif
-  // ou un enfant ne la valide pas par réflexe), le second, dans les 4 secondes, l'envoie.
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const disarm = () => {
-    clearTimeout(timer);
-    timer = undefined;
-    submit.textContent = SUBMIT_LABEL;
-    submit.classList.remove("is-armed");
-  };
-  // Si le délai passe sans second appui, on le dit : le bouton ne retombe pas en silence.
-  const expire = () => {
-    disarm();
-    announce(EXPIRED_MESSAGE);
-  };
-  let armedAt = 0;
   form.addEventListener("change", () => {
     missing.textContent = "";
-    disarm();
   });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -77,34 +64,14 @@ function answerForm(question: PlayerQuestion, order: number[], send: (index: num
       missing.textContent = "Choisis une réponse.";
       return;
     }
-    // Un double appui réflexe n'est pas une confirmation : le décompte repart, on laisse le temps de relire.
-    if (timer === undefined || Date.now() - armedAt < DOUBLE_TAP_MS) {
-      clearTimeout(timer);
-      const answer = question.answers[Number(chosen.value)];
-      submit.textContent = `Confirmer : « ${answer} »`;
-      submit.style.setProperty("--delay", `${ANSWER_CONFIRM_DELAY_MS}ms`);
-      submit.classList.remove("is-armed");
-      // Relire la mise en page relance l'animation du décompte.
-      submit.getBoundingClientRect();
-      submit.classList.add("is-armed");
-      announce(`Appuie de nouveau pour confirmer ta réponse : ${answer}.`, true);
-      armedAt = Date.now();
-      timer = setTimeout(expire, ANSWER_CONFIRM_DELAY_MS);
-      return;
-    }
-    clearTimeout(timer);
-    submit.classList.remove("is-armed");
     submit.disabled = true;
     submit.textContent = "Envoi de ta réponse…";
-    // La consigne « appuie de nouveau » n'a plus lieu d'être : un lecteur d'écran ne la relit pas.
-    announce("", true);
     send(Number(chosen.value));
     // Pas de nouvelle vue du serveur : on le dit et on rend la main, la réponse n'est peut-être pas partie.
     setTimeout(() => {
       if (!form.isConnected) return;
       submit.disabled = false;
       submit.textContent = SUBMIT_LABEL;
-      timer = undefined;
       announce("Ta réponse n'a pas reçu de confirmation : vérifie ta connexion, puis valide de nouveau.");
     }, SEND_TIMEOUT_MS);
   });
@@ -157,9 +124,8 @@ function questionBody(view: PlayerView, question: PlayerQuestion, code: string, 
   }
   if (question.choice !== null) {
     const done = view.questions.filter((candidate) => candidate.choice !== null).length;
-    return [
-      ...head,
-      h(
+    const current = question.choice;
+    const ticket = h(
         "section",
         { class: "ticket" },
         h("p", { class: "stamp" }, "Réponse enregistrée"),
@@ -167,13 +133,55 @@ function questionBody(view: PlayerView, question: PlayerQuestion, code: string, 
         question.agree && h("p", {}, agreeText(question.agree)),
         h("p", {}, `Rendez-vous quand l'organisateur montrera les résultats. Tu as répondu à ${done} question${done > 1 ? "s" : ""} sur ${total}.`),
         passPhone(),
-      ),
+      );
+    // Tant que la question est ouverte, on peut revenir sur sa réponse : le formulaire remplace le billet.
+    if (!question.closed) {
+      const change = h("button", { type: "button", class: "link-button" }, "Changer ma réponse");
+      change.addEventListener("click", () => {
+        const cancel = h("button", { type: "button", class: "link-button" }, "Garder ma réponse");
+        const edit = h(
+          "div",
+          {},
+          answerForm(question, displayOrder(question, code), (choice) => {
+            // Même choix : le serveur n'a rien à renvoyer, on revient au billet.
+            if (choice === current) edit.replaceWith(ticket);
+            else send(choice);
+          }),
+          h("p", {}, cancel),
+        );
+        cancel.addEventListener("click", () => edit.replaceWith(ticket));
+        ticket.replaceWith(edit);
+        edit.querySelector("input")?.focus();
+      });
+      ticket.append(h("p", {}, change));
+    }
+    return [
+      ...head,
+      ticket,
       notifyPanel(code, () => enableNotifications(browserPushDeps(code, profileId))),
       navigation(true),
     ];
   }
   if (question.closed) return [...head, h("p", {}, "Les réponses à cette question sont fermées."), navigation(true)];
-  return [...head, answerForm(question, displayOrder(question, code), send), navigation(false)];
+  const form = answerForm(question, displayOrder(question, code), send);
+  const target = skipTarget(view, question.id);
+  // Avec la liste des questions : on passe à la suivante. Sans elle : la page se met en retrait et se rouvre d'un geste, ou en scannant de nouveau.
+  if (view.navigation) {
+    return [...head, form, target && h("p", { class: "nav-links" }, h("a", { class: "btn", href: routeHash({ name: "question", code, questionId: target.id }) }, "Passer la question")), navigation(false)];
+  }
+  const skip = h("button", { type: "button", class: "btn" }, "Passer la question");
+  const answerNow = h("button", { type: "button", class: "btn" }, "Répondre maintenant");
+  const skipped = h("div", { class: "skipped" }, h("p", { class: "stamp" }, "Question passée"), h("p", {}, "Tu pourras y répondre plus tard : scanne de nouveau son code."), h("p", {}, answerNow));
+  const answering = h("div", {}, form, h("p", { class: "nav-links" }, skip));
+  skip.addEventListener("click", () => {
+    answering.replaceWith(skipped);
+    announce("Question passée. Tu pourras y répondre plus tard.", true);
+  });
+  answerNow.addEventListener("click", () => {
+    skipped.replaceWith(answering);
+    form.querySelector("input")?.focus();
+  });
+  return [...head, answering, navigation(false)];
 }
 
 // Résultat dévoilé ailleurs que sur cette page : un bandeau qui reste (contrairement au
@@ -195,7 +203,7 @@ export function mountQuestion(root: HTMLElement, code: string, questionId: strin
     deps,
     title: (view) => view.questions.find((question) => question.id === questionId)?.text ?? view.title,
     banner: (view) => revealedBanner(view, questionId, code),
-    key: (view) => JSON.stringify([view.started, view.me, view.questions.find((question) => question.id === questionId), nextQuestion(view, questionId)?.id, view.navigation || view.questions.some((candidate) => candidate.choice !== null)]),
+    key: (view) => JSON.stringify([view.started, view.me, view.questions.find((question) => question.id === questionId), nextQuestion(view, questionId)?.id, skipTarget(view, questionId)?.id, view.navigation || view.questions.some((candidate) => candidate.choice !== null)]),
     body: (view, { profile, send }) => {
       const question = view.questions.find((candidate) => candidate.id === questionId);
       if (!view.started) {

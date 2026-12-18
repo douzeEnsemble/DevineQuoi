@@ -61,12 +61,8 @@ export async function joinAs(player: Page, url: string, name: string): Promise<v
   await player.click("text=Jouer");
 }
 
-// Réponse définitive : un premier appui demande confirmation, le second l'envoie.
 export async function validateAnswer(player: Page): Promise<void> {
   await player.click("text=Valider ma réponse");
-  // Un second appui trop rapide est ignoré : on laisse le temps de relire.
-  await player.waitForTimeout(450);
-  await player.getByRole("button", { name: /^Confirmer : «/ }).click();
 }
 
 export async function answer(player: Page, label: string): Promise<void> {

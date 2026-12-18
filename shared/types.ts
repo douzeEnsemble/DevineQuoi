@@ -104,8 +104,7 @@ export type ErrorCode =
   | "unknown_player"
   | "banned"
   | "full"
-  | "closed"
-  | "already_answered";
+  | "closed";
 
 export interface LeaderboardEntry {
   name: string;
