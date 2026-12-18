@@ -151,7 +151,7 @@ function questionBody(view: PlayerView, question: PlayerQuestion, code: string, 
         );
         cancel.addEventListener("click", () => edit.replaceWith(ticket));
         ticket.replaceWith(edit);
-        edit.querySelector("input")?.focus();
+        edit.querySelector("input")!.focus();
       });
       ticket.append(h("p", {}, change));
     }
@@ -165,9 +165,10 @@ function questionBody(view: PlayerView, question: PlayerQuestion, code: string, 
   if (question.closed) return [...head, h("p", {}, "Les réponses à cette question sont fermées."), navigation(true)];
   const form = answerForm(question, displayOrder(question, code), send);
   const target = skipTarget(view, question.id);
+  const links = navigation(false);
   // Avec la liste des questions : on passe à la suivante. Sans elle : la page se met en retrait et se rouvre d'un geste, ou en scannant de nouveau.
   if (view.navigation) {
-    return [...head, form, target && h("p", { class: "nav-links" }, h("a", { class: "btn", href: routeHash({ name: "question", code, questionId: target.id }) }, "Passer la question")), navigation(false)];
+    return [...head, form, target && h("p", { class: "nav-links" }, h("a", { class: "btn", href: routeHash({ name: "question", code, questionId: target.id }) }, "Passer la question")), links];
   }
   const skip = h("button", { type: "button", class: "btn" }, "Passer la question");
   const answerNow = h("button", { type: "button", class: "btn" }, "Répondre maintenant");
@@ -179,9 +180,9 @@ function questionBody(view: PlayerView, question: PlayerQuestion, code: string, 
   });
   answerNow.addEventListener("click", () => {
     skipped.replaceWith(answering);
-    form.querySelector("input")?.focus();
+    form.querySelector("input")!.focus();
   });
-  return [...head, answering, navigation(false)];
+  return [...head, answering, links];
 }
 
 // Résultat dévoilé ailleurs que sur cette page : un bandeau qui reste (contrairement au
