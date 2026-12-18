@@ -120,5 +120,28 @@ describe("prefsButton", () => {
     expect(middle.defaultPrevented).toBe(false);
     press("a");
     expect(document.querySelector(".prefs-overlay")).not.toBeNull();
+    // Une autre touche ne bouge rien, même sur le dernier champ.
+    last.focus();
+    const other = new KeyboardEvent("keydown", { key: "a", cancelable: true });
+    document.dispatchEvent(other);
+    expect(other.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(last);
+  });
+
+  it("n'écoute plus le clavier une fois fermé", () => {
+    const button = open();
+    document.querySelector<HTMLButtonElement>(".prefs-close")!.click();
+    const focus = vi.spyOn(button, "focus");
+    press("Escape");
+    expect(focus).not.toHaveBeenCalled();
+  });
+});
+
+describe("structure", () => {
+  it("a une structure exacte", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    const button = open();
+    expect(button.outerHTML).toMatchInlineSnapshot(`"<button type="button" class="prefs-btn" aria-label="Apparence et accessibilité" aria-haspopup="dialog" title="Apparence et accessibilité"><span class="prefs-icon" aria-hidden="true"></span></button>"`);
+    expect(document.querySelector(".prefs-overlay")!.outerHTML).toMatchInlineSnapshot(`"<div class="prefs-overlay"><div class="prefs-dialog" role="dialog" aria-modal="true" aria-labelledby="prefs-title" tabindex="-1"><button type="button" class="prefs-close" aria-label="Fermer"><span aria-hidden="true">×</span></button><h2 id="prefs-title">Apparence et accessibilité</h2><fieldset class="theme-segments"><legend class="sr-only">Thème</legend><label class="theme-segment" title="Suit l'appareil (clair)"><input type="radio" name="theme" value="system"><span>Auto</span></label><label class="theme-segment" title=""><input type="radio" name="theme" value="light"><span>Clair</span></label><label class="theme-segment" title=""><input type="radio" name="theme" value="dark"><span>Sombre</span></label></fieldset><label class="prefs-option"><input type="checkbox"><span><strong>Affichage adapté</strong><span class="hint">Texte plus grand, contraste renforcé, animations réduites</span></span></label></div></div>"`);
   });
 });
