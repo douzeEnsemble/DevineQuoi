@@ -387,12 +387,31 @@ describe("partie démarrée", () => {
     mount();
     connection.emitView(started());
     expect(body().textContent).toContain("Joueurs (2)");
-    expect(texts("ul.players > li")).toEqual(["Léa · 2 réponsesEffacer ses réponsesExclure", "Tom · 1 réponseEffacer ses réponsesExclure"]);
+    expect(texts("ul.players > li")).toEqual(["Léa · 2 réponsesEffacer ses réponsesExclureFusionner Léa avec…Ses réponses passent au joueur choisi (qui garde les siennes en cas de doublon) et « Léa » disparaît de la liste.Dans Tom", "Tom · 1 réponseEffacer ses réponsesExclureFusionner Tom avec…Ses réponses passent au joueur choisi (qui garde les siennes en cas de doublon) et « Tom » disparaît de la liste.Dans Léa"]);
     // Chaque geste nomme le joueur visé, pour les lecteurs d'écran comme sur le bouton armé.
-    expect(Array.from(body().querySelectorAll("ul.players > li button")).map((b) => b.getAttribute("aria-label"))).toEqual(["Effacer ses réponses (pour Léa)", "Exclure (Léa)", "Effacer ses réponses (pour Tom)", "Exclure (Tom)"]);
-    Array.from(body().querySelectorAll("ul.players > li button"))[3].dispatchEvent(new Event("click"));
+    expect(Array.from(body().querySelectorAll("ul.players > li > .actions button")).map((b) => b.getAttribute("aria-label"))).toEqual(["Effacer ses réponses (pour Léa)", "Exclure (Léa)", "Effacer ses réponses (pour Tom)", "Exclure (Tom)"]);
+    Array.from(body().querySelectorAll("ul.players > li > .actions button"))[3].dispatchEvent(new Event("click"));
     button("Confirmer : exclure Tom").click();
     expect(connection.send).toHaveBeenCalledExactlyOnceWith({ type: "kickPlayer", name: "Tom" });
+  });
+
+  it("fusionne un pseudo dans un autre après confirmation, les pseudos voisins d'abord", () => {
+    mount();
+    const player = (name: string) => ({ name, answered: 1 });
+    connection.emitView(started({ players: [player("Zoé"), player("Léa"), player("Léa 2")] }));
+    const row = body().querySelectorAll("ul.players > li")[2];
+    expect(row.querySelector("summary")!.textContent).toBe("Fusionner Léa 2 avec…");
+    const choices = Array.from(row.querySelectorAll("details .actions button"));
+    expect(choices.map((b) => b.getAttribute("aria-label"))).toEqual(["Dans Léa (Léa 2 dans Léa)", "Dans Zoé (Léa 2 dans Zoé)"]);
+    choices[0].dispatchEvent(new Event("click"));
+    button("Confirmer : fusionner Léa 2 dans Léa").click();
+    expect(connection.send).toHaveBeenCalledExactlyOnceWith({ type: "mergePlayers", from: "Léa 2", into: "Léa" });
+  });
+
+  it("ne propose pas de fusion à un joueur seul", () => {
+    mount();
+    connection.emitView(started({ players: [{ name: "Léa", answered: 0 }] }));
+    expect(body().querySelector("ul.players details")).toBeNull();
   });
 
   it("montre le classement et les cas sans joueur", () => {

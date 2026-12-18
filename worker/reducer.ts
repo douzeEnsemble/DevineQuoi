@@ -30,6 +30,11 @@ export function isAdminMessage(msg: ClientMessage): boolean {
   return msg.type !== "join" && msg.type !== "answer";
 }
 
+// Le joueur que désigne cet identifiant, une fois les fusions appliquées.
+export function resolveId<T extends string | null>(state: GameState, playerId: T): T | string {
+  return playerId === null ? playerId : (state.aliases?.[playerId] ?? playerId);
+}
+
 function clean(value: unknown, max: number): string | null {
   if (typeof value !== "string") return null;
   const text = value.replace(/\s+/g, " ").trim();
@@ -182,6 +187,23 @@ export function applyMessage(state: GameState, msg: ClientMessage): Result {
       state.answers = state.answers.filter((answer) => answer.playerId !== player.id || revealed.has(answer.questionId));
       return ok();
     }
+    case "mergePlayers": {
+      const from = state.players.find((candidate) => candidate.name === msg.from);
+      const into = state.players.find((candidate) => candidate.name === msg.into);
+      if (!from || !into) return fail("unknown_player");
+      if (from === into) return fail("invalid");
+      // Les réponses déjà données par le joueur conservé priment sur celles de l'autre pseudo.
+      const answered = new Set(state.answers.filter((answer) => answer.playerId === into.id).map((answer) => answer.questionId));
+      state.answers = state.answers.filter((answer) => answer.playerId !== from.id || !answered.has(answer.questionId));
+      for (const answer of state.answers) if (answer.playerId === from.id) answer.playerId = into.id;
+      state.players = state.players.filter((candidate) => candidate !== from);
+      // L'appareil de l'ancien pseudo y reste relié : il n'a pas à se réinscrire.
+      const aliases = state.aliases ?? {};
+      for (const [oldId, target] of Object.entries(aliases)) if (target === from.id) aliases[oldId] = into.id;
+      aliases[from.id] = into.id;
+      state.aliases = aliases;
+      return ok();
+    }
     case "deleteGame":
       // Rien à changer dans l'état : la coque (gameRoom.ts) vide le stockage et ferme les connexions.
       return ok();
@@ -189,7 +211,8 @@ export function applyMessage(state: GameState, msg: ClientMessage): Result {
       if (!state.started) return fail("not_started");
       if (typeof msg.playerId !== "string" || !PLAYER_ID_PATTERN.test(msg.playerId)) return fail("invalid");
       if (state.banned.includes(msg.playerId)) return fail("banned");
-      if (state.players.some((player) => player.id === msg.playerId)) return ok();
+      const known = resolveId(state, msg.playerId);
+      if (state.players.some((player) => player.id === known)) return ok();
       if (state.players.length >= LIMITS.players) return fail("full");
       const name = clean(msg.name, LIMITS.player);
       if (name === null) return fail("invalid");
@@ -198,15 +221,16 @@ export function applyMessage(state: GameState, msg: ClientMessage): Result {
     }
     case "answer": {
       if (!state.started) return fail("not_started");
-      if (!state.players.some((player) => player.id === msg.playerId)) return fail("unknown_player");
+      const playerId = resolveId(state, msg.playerId);
+      if (!state.players.some((player) => player.id === playerId)) return fail("unknown_player");
       const question = state.questions.find((candidate) => candidate.id === msg.questionId);
       if (!question) return fail("unknown_question");
       if (question.closed) return fail("closed");
       if (!isIndex(msg.choice, question.answers.length)) return fail("invalid");
       // Tant que la question est ouverte, une nouvelle réponse remplace la précédente.
-      const previous = state.answers.find((answer) => answer.playerId === msg.playerId && answer.questionId === msg.questionId);
+      const previous = state.answers.find((answer) => answer.playerId === playerId && answer.questionId === msg.questionId);
       if (previous) previous.choice = msg.choice;
-      else state.answers.push({ questionId: msg.questionId, playerId: msg.playerId, choice: msg.choice });
+      else state.answers.push({ questionId: msg.questionId, playerId, choice: msg.choice });
       return ok();
     }
   }

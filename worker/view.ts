@@ -1,3 +1,4 @@
+import { resolveId } from "./reducer";
 import { MIN_ANSWERS_FOR_PERCENT } from "../shared/types";
 import type { AdminView, GameState, LeaderboardEntry, PlayerQuestion, PlayerView, Question } from "../shared/types";
 
@@ -48,7 +49,8 @@ function playerQuestion(state: GameState, question: Question, playerId: string |
   };
 }
 
-export function playerView(state: GameState, playerId: string | null): PlayerView {
+export function playerView(state: GameState, asked: string | null): PlayerView {
+  const playerId = resolveId(state, asked);
   const me = state.players.find((player) => player.id === playerId);
   const scored = state.questions.filter((question) => question.revealed && question.kind === "quiz").length;
   return {

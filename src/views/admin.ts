@@ -326,6 +326,22 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
     return [h("div", { class: "next-bar" }, h("p", { class: "next-info" }, `${info} ${effect}`), confirmButton(`Dévoiler la question ${index + 1}`, `Confirmer : question ${index + 1}`, () => send({ type: "revealQuestion", id: question.id }), "btn primary"))];
   }
 
+  // « Léa 2 » est probablement « Léa » revenue par un navigateur temporaire : ces pseudos-là passent en tête des fusions proposées.
+  const baseName = (name: string) => name.replace(/ \d+$/, "").toLowerCase();
+  function mergeChoices(view: AdminView, player: AdminView["players"][number]): HTMLElement | false {
+    const others = view.players.filter((other) => other.name !== player.name);
+    if (others.length === 0) return false;
+    const likely = (other: { name: string }) => baseName(other.name) === baseName(player.name);
+    const ordered = [...others.filter(likely), ...others.filter((other) => !likely(other))];
+    return h(
+      "details",
+      { class: "more" },
+      h("summary", {}, `Fusionner ${player.name} avec…`),
+      h("p", { class: "hint" }, `Ses réponses passent au joueur choisi (qui garde les siennes en cas de doublon) et « ${player.name} » disparaît de la liste.`),
+      h("div", { class: "actions" }, ...ordered.map((other) => confirmButton(`Dans ${other.name}`, "Confirmer : fusionner", () => send({ type: "mergePlayers", from: player.name, into: other.name }), "btn", `${player.name} dans ${other.name}`))),
+    );
+  }
+
   // Onglet « Joueurs » : la salle et le classement.
   function playersPanel(view: AdminView): Child[] {
     const allRevealed = view.questions.every((question) => question.revealed);
@@ -351,6 +367,7 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
                     player.answered > 0 && !allRevealed && confirmButton("Effacer ses réponses", "Confirmer : effacer", () => send({ type: "clearAnswers", name: player.name }), "btn", `pour ${player.name}`),
                     confirmButton("Exclure", "Confirmer : exclure", () => send({ type: "kickPlayer", name: player.name }), "btn", player.name),
                   ),
+                  mergeChoices(view, player),
                 ),
               ),
             ),

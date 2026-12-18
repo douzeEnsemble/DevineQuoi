@@ -58,6 +58,8 @@ export interface GameState {
   players: Player[];
   answers: Answer[];
   banned: string[];
+  // Appareils d'un joueur fusionné dans un autre : ancien playerId → playerId du joueur conservé. Absent : aucune fusion.
+  aliases?: Record<string, string>;
   leaderboardOpen: boolean;
   // Les joueurs peuvent-ils passer d'une question à l'autre ? Absent d'une partie créée avant ce réglage : oui.
   navigation?: boolean;
@@ -80,6 +82,8 @@ export type ClientMessage =
   | { type: "openLeaderboard" }
   | { type: "kickPlayer"; name: string }
   | { type: "clearAnswers"; name: string }
+  // Deux pseudos pour une même personne (navigateur temporaire, nouveau scan) : `from` rejoint `into`.
+  | { type: "mergePlayers"; from: string; into: string }
   | { type: "deleteGame" }
   | { type: "join"; playerId: string; name: string }
   | { type: "answer"; playerId: string; questionId: string; choice: number };

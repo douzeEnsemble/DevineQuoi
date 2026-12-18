@@ -593,3 +593,56 @@ describe("kickPlayer", () => {
     expect(state.players).toHaveLength(1);
   });
 });
+
+describe("mergePlayers", () => {
+  const twoPlayers = () => {
+    const state = joined();
+    applyMessage(state, { type: "join", playerId: P2, name: "Léa 2" });
+    return state;
+  };
+
+  it("est réservé à l'organisateur", () => {
+    expect(isAdminMessage({ type: "mergePlayers", from: "a", into: "b" })).toBe(true);
+  });
+
+  it("verse les réponses de l'un dans l'autre ; celles déjà données par le joueur conservé priment", () => {
+    const state = twoPlayers();
+    applyMessage(state, { type: "answer", playerId: P1, questionId: "q1abcd", choice: 0 });
+    applyMessage(state, { type: "answer", playerId: P2, questionId: "q1abcd", choice: 1 });
+    applyMessage(state, { type: "answer", playerId: P2, questionId: "q2abcd", choice: 2 });
+    expect(error(state, { type: "mergePlayers", from: "Léa 2", into: "Léa" })).toBe("ok");
+    expect(state.players).toEqual([{ id: P1, name: "Léa" }]);
+    expect(state.answers).toEqual([
+      { questionId: "q1abcd", playerId: P1, choice: 0 },
+      { questionId: "q2abcd", playerId: P1, choice: 2 },
+    ]);
+  });
+
+  it("garde l'appareil de l'ancien pseudo relié au joueur conservé : il répond sans se réinscrire", () => {
+    const state = twoPlayers();
+    applyMessage(state, { type: "mergePlayers", from: "Léa 2", into: "Léa" });
+    expect(error(state, { type: "join", playerId: P2, name: "Léa 2" })).toBe("ok");
+    expect(state.players).toHaveLength(1);
+    expect(error(state, { type: "answer", playerId: P2, questionId: "q1abcd", choice: 1 })).toBe("ok");
+    expect(error(state, { type: "answer", playerId: P2, questionId: "q1abcd", choice: 2 })).toBe("ok");
+    expect(state.answers).toEqual([{ questionId: "q1abcd", playerId: P1, choice: 2 }]);
+  });
+
+  it("reporte les liens déjà posés sur le pseudo qui disparaît", () => {
+    const state = twoPlayers();
+    applyMessage(state, { type: "join", playerId: "player-0000000003", name: "Tom" });
+    applyMessage(state, { type: "join", playerId: "player-0000000004", name: "Zoé" });
+    applyMessage(state, { type: "mergePlayers", from: "Zoé", into: "Tom" });
+    applyMessage(state, { type: "mergePlayers", from: "Léa 2", into: "Tom" });
+    applyMessage(state, { type: "mergePlayers", from: "Tom", into: "Léa" });
+    expect(state.aliases).toEqual({ [P2]: P1, "player-0000000003": P1, "player-0000000004": P1 });
+  });
+
+  it("refuse un pseudo inconnu ou le même des deux côtés", () => {
+    const state = twoPlayers();
+    expect(error(state, { type: "mergePlayers", from: "Zoé", into: "Léa" })).toBe("unknown_player");
+    expect(error(state, { type: "mergePlayers", from: "Léa", into: "Zoé" })).toBe("unknown_player");
+    expect(error(state, { type: "mergePlayers", from: "Léa", into: "Léa" })).toBe("invalid");
+    expect(state.players).toHaveLength(2);
+  });
+});

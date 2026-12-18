@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { GAME_GONE_CLOSE_CODE } from "../shared/types";
 import type { ErrorCode, GameState, ServerMessage } from "../shared/types";
-import { applyMessage, createGame } from "./reducer";
+import { applyMessage, createGame, resolveId } from "./reducer";
 import { notifyAll, parseEndpoint } from "./push";
 import type { Vapid } from "./push";
 import { authorize, parseHello, parseJson, viewFor } from "./session";
@@ -69,7 +69,7 @@ export class GameRoom extends DurableObject<Env> {
     if (pathname === "/push" && request.method === "POST") {
       const body = await request.json<{ playerId?: string; endpoint?: string }>().catch(() => ({}) as { playerId?: string; endpoint?: string });
       const endpoint = parseEndpoint(body.endpoint);
-      const player = this.game.players.find((candidate) => candidate.id === body.playerId);
+      const player = this.game.players.find((candidate) => candidate.id === resolveId(this.game!, body.playerId ?? null));
       if (!endpoint || !player) return Response.json({ error: "invalid" }, { status: 400 });
       this.meta!.pushes[player.id] = endpoint;
       await this.persist();
