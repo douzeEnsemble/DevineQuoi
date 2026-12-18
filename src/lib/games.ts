@@ -35,6 +35,11 @@ export function rememberOwned(game: OwnedGame): void {
   writeJson(OWNED_KEY, [game, ...ownedGames().filter((known) => known.code !== game.code)].slice(0, MAX_REMEMBERED));
 }
 
+// Une partie supprimée n'a plus à figurer parmi celles qu'on organise.
+export function forgetOwned(code: string): void {
+  writeJson(OWNED_KEY, ownedGames().filter((known) => known.code !== code));
+}
+
 export function rememberPlayed(game: PlayedGame): void {
   writeJson(PLAYED_KEY, [{ code: game.code, title: game.title }, ...playedGames().filter((known) => known.code !== game.code)].slice(0, MAX_REMEMBERED));
 }

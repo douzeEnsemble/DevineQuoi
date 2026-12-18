@@ -208,6 +208,9 @@ Billet à bordure en pointillés, QR centré sur fond blanc, numéro en grand (B
 ### Ticket (signature)
 « Réponse enregistrée » : billet à bordure en pointillés de 2px en ocre brûlé, fond teinté d'ocre à 10 %, tampon incliné de 3° (étiquette en capitales, bordure de 2px). Le verdict reprend ce tampon en grand (1,2 à 1,6 rem fluide, bordure de 3px, double cadre : `outline` de 2px à 4px du bord) avec deux formes : plein et ocre brûlé pour « Bonne réponse », barré, en pointillés et incliné à l'inverse pour « Raté » ; jamais deux mots seuls pour deux issues. Il remplace tout message système pendant l'attente du dévoilement.
 
+### Suppression de la partie
+Un panneau « Supprimer », à part des réglages (brouillon : sous « Dupliquer » ; partie démarrée : dernier de l'onglet Réglages). Une phrase dit ce qui disparaît (la partie, ses questions, les réponses de tous) et que les QR imprimés ne mènent plus nulle part ; le bouton « Supprimer la partie » passe par la confirmation en deux temps (« Confirmer : supprimer la partie »). Ensuite l'organisateur voit « Partie supprimée » ; les joueurs connectés voient « Partie introuvable », sans nouvelle tentative de connexion.
+
 ### Disclosure
 Les blocs repliables (`details`) montrent un chevron dessiné en CSS (bordure de 2px en ocre brûlé), qui pivote à l'ouverture.
 

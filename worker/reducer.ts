@@ -182,6 +182,9 @@ export function applyMessage(state: GameState, msg: ClientMessage): Result {
       state.answers = state.answers.filter((answer) => answer.playerId !== player.id || revealed.has(answer.questionId));
       return ok();
     }
+    case "deleteGame":
+      // Rien à changer dans l'état : la coque (gameRoom.ts) vide le stockage et ferme les connexions.
+      return ok();
     case "join": {
       if (!state.started) return fail("not_started");
       if (typeof msg.playerId !== "string" || !PLAYER_ID_PATTERN.test(msg.playerId)) return fail("invalid");

@@ -1,3 +1,4 @@
+import { GAME_GONE_CLOSE_CODE } from "../../shared/types";
 import type { AdminView, ClientMessage, ErrorCode, HelloMessage, PlayerView, ServerMessage } from "../../shared/types";
 import { gameTitle } from "./api";
 import { wsUrl } from "./syncWorker";
@@ -51,16 +52,17 @@ export class GameConnection {
       }
     });
 
-    ws.addEventListener("close", () => void this.onClose());
+    ws.addEventListener("close", (event) => void this.onClose(event.code));
     ws.addEventListener("error", () => ws.close());
   }
 
   // Une connexion refusée avant toute vue peut venir d'un code inconnu : on le
   // vérifie plutôt que de réessayer sans fin.
-  private async onClose(): Promise<void> {
+  private async onClose(code: number): Promise<void> {
     if (this.closedByUser) return;
     for (const listener of this.statusListeners) listener(false);
-    const gone = !this.received && (await gameTitle(this.code)) === null;
+    // Le serveur dit lui-même qu'elle n'existe plus (suppression, fin de rétention) : inutile de vérifier ou de réessayer.
+    const gone = code === GAME_GONE_CLOSE_CODE || (!this.received && (await gameTitle(this.code)) === null);
     if (this.closedByUser) return;
     if (gone) {
       for (const listener of this.goneListeners) listener();

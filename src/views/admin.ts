@@ -8,7 +8,7 @@ import { createGame } from "../lib/api";
 import { announce, h, replaceChildren } from "../lib/dom";
 import type { Child } from "../lib/dom";
 import { createErrorText, errorText } from "../lib/errors";
-import { rememberOwned } from "../lib/games";
+import { forgetOwned, rememberOwned } from "../lib/games";
 import { markOwnerKeySaved, ownerKeySaved } from "../lib/memo";
 import { ordinal, ranked } from "../lib/rank";
 import { questionId } from "../lib/id";
@@ -105,6 +105,8 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
   );
   // Monter / Descendre reconstruit la liste : le focus revient sur le même geste, sinon le clavier repart du début.
   let refocus: { id: string; direction: "up" | "down" } | null = null;
+  // Posé par « Supprimer la partie » : la fermeture qui suit est voulue, la page le dit.
+  let deleted = false;
   replaceChildren(root, body, error, connectionNote);
 
   // Quitter la page avec une question à moitié saisie : le navigateur demande confirmation.
@@ -156,6 +158,20 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
       {},
       h("label", { class: "check", for: "navigation" }, box, h("span", {}, "Les joueurs peuvent passer d'une question à l'autre")),
       h("p", { class: "hint" }, "Décoché, la page d'une question n'affiche ni « Question suivante » ni la liste des questions : on ne trouve la suite qu'en scannant l'objet."),
+    );
+  }
+
+  // Geste définitif, à part des réglages : efface la partie, ses questions et toutes les réponses.
+  function deletePanel(): HTMLElement {
+    return h(
+      "section",
+      { class: "panel" },
+      h("h2", {}, "Supprimer"),
+      h("p", { class: "hint" }, "Efface la partie, ses questions et les réponses de tous les joueurs. Les QR codes déjà imprimés ne mènent plus nulle part. Cela ne se défait pas."),
+      h("p", { class: "actions" }, confirmButton("Supprimer la partie", "Confirmer : supprimer la partie", () => {
+        deleted = true;
+        send({ type: "deleteGame" });
+      })),
     );
   }
 
@@ -272,6 +288,7 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
         h("details", { class: "link-block" }, h("summary", {}, "Renommer la partie"), titleForm),
       ),
       duplicatePanel(view),
+      deletePanel(),
       // À portée de pouce, même formulaire ouvert : « Démarrer » ne se défait pas, il est seul dans sa barre.
       hasQuestions && h("div", { class: "next-bar draft-bar" }, h("p", { class: "next-info" }, "Démarrer fige la liste : plus de nouvelle question ensuite."), confirmButton("Démarrer la partie", "Confirmer : démarrer", start, "btn primary"), startError),
     ];
@@ -392,6 +409,7 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
       h("section", { class: "panel" }, h("h2", {}, "Déroulement"), navigationOption(view)),
       duplicatePanel(view),
       h("section", { class: "panel" }, h("h2", {}, "Accès organisateur"), owner),
+      deletePanel(),
     ];
   }
 
@@ -472,6 +490,11 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
     connectionNote.textContent = connected ? "" : "Connexion perdue, nouvelle tentative…";
   });
   connection.onGone(() => {
+    if (deleted) {
+      forgetOwned(code);
+      replaceChildren(body, h("h1", {}, "Partie supprimée"), h("p", {}, "La partie, ses questions et les réponses sont effacées."), h("a", { href: "#/" }, "Retour à l'accueil"));
+      return;
+    }
     replaceChildren(body, h("h1", {}, "Partie introuvable"), h("p", {}, "Elle a peut-être été supprimée (les parties disparaissent 30 jours après leur dernière activité)."), h("a", { href: "#/" }, "Retour à l'accueil"));
   });
   connection.connect();
