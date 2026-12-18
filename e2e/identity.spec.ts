@@ -41,7 +41,7 @@ test("deux joueurs du même nom reçoivent des pseudos distincts", async ({ page
   await joinAs(await newPlayer(browser), url, "Léa");
   await joinAs(await newPlayer(browser), url, "Léa");
   await openTab(admin, "Joueurs");
-  await expect(admin.locator("ul.plain-list li").filter({ hasText: "Léa 2" })).toBeVisible();
+  await expect(admin.locator("ul.players > li > span:first-child").filter({ hasText: "Léa 2" })).toBeVisible();
 });
 
 test("la page d'impression propose un QR code par question", async ({ page }) => {
