@@ -1,26 +1,39 @@
-// Même schéma que theme.ts : préférence persistée en localStorage, appliquée
-// via un attribut sur <html> plutôt qu'une classe JS partout, pour que le CSS
-// seul décide de ce qui change (texte/zones plus grands, contraste renforcé,
-// animations réduites — voir style.css, sélecteurs [data-a11y]).
+// Même schéma que theme.ts : préférence persistée en localStorage, appliquée via des
+// attributs sur <html> pour que le CSS seul décide de ce qui change. Trois réglages
+// indépendants, comme dans toute la famille douzeEnsemble : texte plus grand,
+// contraste élevé, animations réduites (voir style.css, [data-large-text],
+// [data-high-contrast], [data-reduce-motion]).
+export interface AccessibilityPreference {
+  largeText: boolean;
+  highContrast: boolean;
+  reduceMotion: boolean;
+}
+
 const KEY = "dq:a11y";
 
-export function getAccessibilityPreference(): boolean {
+// Rien de stocké, valeur illisible ou ancien format (« true » d'avant les trois réglages) : tout est désactivé.
+export function getAccessibilityPreference(): AccessibilityPreference {
   try {
-    return localStorage.getItem(KEY) === "true";
+    // Rien de stocké : JSON.parse(null) vaut null, dont la lecture d'une propriété lève, et le catch donne les valeurs par défaut.
+    const parsed = JSON.parse(localStorage.getItem(KEY) as string);
+    return { largeText: parsed.largeText === true, highContrast: parsed.highContrast === true, reduceMotion: parsed.reduceMotion === true };
   } catch {
-    return false;
+    return { largeText: false, highContrast: false, reduceMotion: false };
   }
 }
 
-export function applyAccessibilityPreference(enabled: boolean): void {
-  document.documentElement.toggleAttribute("data-a11y", enabled);
+export function applyAccessibilityPreference(pref: AccessibilityPreference): void {
+  const root = document.documentElement;
+  root.toggleAttribute("data-large-text", pref.largeText);
+  root.toggleAttribute("data-high-contrast", pref.highContrast);
+  root.toggleAttribute("data-reduce-motion", pref.reduceMotion);
 }
 
-export function setAccessibilityPreference(enabled: boolean): void {
+export function setAccessibilityPreference(pref: AccessibilityPreference): void {
   try {
-    localStorage.setItem(KEY, String(enabled));
+    localStorage.setItem(KEY, JSON.stringify(pref));
   } catch {
     // stockage indisponible, la préférence ne persistera pas au rechargement
   }
-  applyAccessibilityPreference(enabled);
+  applyAccessibilityPreference(pref);
 }

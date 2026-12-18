@@ -75,13 +75,13 @@ describe("routage", () => {
 
   it("applique le thème et l'affichage adapté enregistrés avant le premier rendu", async () => {
     localStorage.setItem("dq:theme", "dark");
-    localStorage.setItem("dq:a11y", "true");
+    localStorage.setItem("dq:a11y", '{"largeText":true,"reduceMotion":true}');
     await boot();
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
-    expect(document.documentElement.hasAttribute("data-a11y")).toBe(true);
+    expect(["data-large-text", "data-high-contrast", "data-reduce-motion"].map((name) => document.documentElement.hasAttribute(name))).toEqual([true, false, true]);
     localStorage.clear();
     document.documentElement.removeAttribute("data-theme");
-    document.documentElement.removeAttribute("data-a11y");
+    ["data-large-text", "data-high-contrast", "data-reduce-motion"].forEach((name) => document.documentElement.removeAttribute(name));
   });
 
   it("monte chaque page selon l'adresse", async () => {
