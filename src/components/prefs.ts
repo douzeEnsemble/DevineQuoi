@@ -18,7 +18,7 @@ function themeTitle(preference: ThemePreference): string {
 }
 
 export function prefsButton(): HTMLButtonElement {
-  const button = h("button", { type: "button", class: "prefs-btn", "aria-label": TITLE, "aria-haspopup": "dialog", title: TITLE }, h("span", { "aria-hidden": "true" }, "◐"));
+  const button = h("button", { type: "button", class: "prefs-btn", "aria-label": TITLE, "aria-haspopup": "dialog", title: TITLE }, h("span", { class: "prefs-icon", "aria-hidden": "true" }));
   button.addEventListener("click", () => openPrefs(button));
   return button;
 }
