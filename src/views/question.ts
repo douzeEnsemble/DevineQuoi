@@ -2,7 +2,6 @@ import type { PlayerQuestion, PlayerView } from "../../shared/types";
 import { notifyPanel } from "../components/notifyPanel";
 import { resultList } from "../components/results";
 import { announce, h } from "../lib/dom";
-import { fr } from "../lib/typo";
 import { answerOrder } from "../lib/order";
 import type { Child } from "../lib/dom";
 import { agreeText } from "../lib/percent";
@@ -12,6 +11,7 @@ import { browserPushDeps } from "../lib/pushBrowser";
 import { routeHash } from "../lib/route";
 import type { Deps } from "./deps";
 import { mountPlayerPage } from "./playerPage";
+import { md, plain } from "../lib/markdown";
 
 const link = (code: string, label: string, hash = routeHash({ name: "game", code })) => h("a", { href: hash }, label);
 
@@ -47,7 +47,7 @@ function answerForm(question: PlayerQuestion, order: number[], send: (index: num
       { class: "choices" },
       h("legend", { class: "visually-hidden" }, "Choisis ta réponse"),
       ...order.map((index) =>
-        h("label", { class: "choice" }, h("input", { type: "radio", name: "choice", value: String(index), required: true }), h("span", {}, question.answers[index])),
+        h("label", { class: "choice" }, h("input", { type: "radio", name: "choice", value: String(index), required: true }), h("span", {}, ...md(question.answers[index]))),
       ),
     ),
     missing,
@@ -78,18 +78,6 @@ function answerForm(question: PlayerQuestion, order: number[], send: (index: num
   return form;
 }
 
-// Le téléphone passe à l'enfant suivant : le geste est sur l'écran, pas caché en bas de page.
-function passPhone(): HTMLElement {
-  const button = h("button", { type: "button", class: "link-button" }, "Passer le téléphone à un autre joueur");
-  button.addEventListener("click", () => {
-    const switcher = document.querySelector<HTMLDetailsElement>("details.switcher");
-    if (switcher === null) return;
-    switcher.open = true;
-    switcher.querySelector("summary")!.focus();
-  });
-  return h("p", {}, button);
-}
-
 function questionBody(view: PlayerView, question: PlayerQuestion, code: string, profileId: string, send: (index: number) => void): Child[] {
   const next = nextQuestion(view, question.id);
   // « Question suivante » n'apparaît qu'une fois celle-ci traitée : le seul geste
@@ -108,7 +96,7 @@ function questionBody(view: PlayerView, question: PlayerQuestion, code: string, 
     );
   const total = view.questions.length;
   const position = view.questions.findIndex((candidate) => candidate.id === question.id) + 1;
-  const head = [h("h1", { class: "question-title" }, fr(question.text)), h("p", { class: "hint" }, `Question ${position} sur ${total} · ${view.title}`)];
+  const head = [h("h1", { class: "question-title" }, ...md(question.text)), h("p", { class: "hint" }, `Question ${position} sur ${total} · ${view.title}`)];
 
   if (question.result) {
     markResultSeen(code, question.id);
@@ -118,9 +106,9 @@ function questionBody(view: PlayerView, question: PlayerQuestion, code: string, 
     const won = question.choice !== null && question.choice === correct;
     const missed = question.choice !== null && correct !== null && question.choice !== correct;
     const stamp = question.choice === null ? "Pas de réponse" : correct === null ? "Merci d'avoir répondu" : won ? "Bonne réponse" : "Raté";
-    const detail = missed ? `Pas cette fois : c'était « ${question.answers[correct]} ».` : null;
+    const detail = missed ? ["Pas cette fois : c'était « ", ...md(question.answers[correct]), " »."] : null;
     return [...head, // Le grand tampon est réservé à un vrai verdict ; une issue sans enjeu (sondage, pas de réponse) reste sobre.
-      h("p", { class: won || missed ? `stamp stamp-big${won ? " stamp-won" : " stamp-missed"}` : "stamp" }, stamp), detail && h("p", { class: "verdict" }, detail), resultList(question.answers, counts, { correct, mine: question.choice, order: displayOrder(question, code) }), navigation(true)];
+      h("p", { class: won || missed ? `stamp stamp-big${won ? " stamp-won" : " stamp-missed"}` : "stamp" }, stamp), detail && h("p", { class: "verdict" }, ...detail), resultList(question.answers, counts, { correct, mine: question.choice, order: displayOrder(question, code) }), navigation(true)];
   }
   if (question.choice !== null) {
     const done = view.questions.filter((candidate) => candidate.choice !== null).length;
@@ -129,10 +117,11 @@ function questionBody(view: PlayerView, question: PlayerQuestion, code: string, 
         "section",
         { class: "ticket" },
         h("p", { class: "stamp" }, "Réponse enregistrée"),
-        h("p", { class: "verdict" }, `Ta réponse : ${question.answers[question.choice]}`),
+        h("p", { class: "verdict" }, "Ta réponse : ", ...md(question.answers[question.choice])),
         question.agree && h("p", {}, agreeText(question.agree)),
-        h("p", {}, `Rendez-vous quand l'organisateur montrera les résultats. Tu as répondu à ${done} question${done > 1 ? "s" : ""} sur ${total}.`),
-        passPhone(),
+        // Le geste suivant, dit en toutes lettres : un autre objet à scanner, ou attendre le dévoilement.
+        h("p", {}, next ? "Scanne un autre code pour continuer." : "C'était la dernière : rendez-vous quand l'organisateur montrera les résultats."),
+        h("p", { class: "hint" }, `Tu as répondu à ${done} question${done > 1 ? "s" : ""} sur ${total}.`),
       );
     // Tant que la question est ouverte, on peut revenir sur sa réponse : le formulaire remplace le billet.
     if (!question.closed) {
@@ -193,7 +182,7 @@ function revealedBanner(view: PlayerView, questionId: string, code: string): Chi
   if (fresh.length === 0) return null;
   // Tout le bandeau est le lien : une seule cible de 44 px, sur une ou deux lignes.
   if (fresh.length === 1) {
-    return h("a", { class: "banner", href: routeHash({ name: "question", code, questionId: fresh[0].id }) }, h("strong", { class: "stamp stamp-small" }, "Résultat dévoilé"), h("span", {}, fr(fresh[0].text)));
+    return h("a", { class: "banner", href: routeHash({ name: "question", code, questionId: fresh[0].id }) }, h("strong", { class: "stamp stamp-small" }, "Résultat dévoilé"), h("span", {}, ...md(fresh[0].text)));
   }
   return h("a", { class: "banner", href: routeHash({ name: "game", code }) }, h("strong", { class: "stamp stamp-small" }, `${fresh.length} résultats dévoilés`), h("span", {}, "Voir la liste"));
 }
@@ -202,7 +191,7 @@ export function mountQuestion(root: HTMLElement, code: string, questionId: strin
   return mountPlayerPage(root, {
     code,
     deps,
-    title: (view) => view.questions.find((question) => question.id === questionId)?.text ?? view.title,
+    title: (view) => plain(view.questions.find((question) => question.id === questionId)?.text ?? view.title),
     banner: (view) => revealedBanner(view, questionId, code),
     key: (view) => JSON.stringify([view.started, view.me, view.questions.find((question) => question.id === questionId), nextQuestion(view, questionId)?.id, skipTarget(view, questionId)?.id, view.navigation || view.questions.some((candidate) => candidate.choice !== null)]),
     body: (view, { profile, send }) => {

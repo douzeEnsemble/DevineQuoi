@@ -2,6 +2,7 @@ import { LIMITS } from "../../shared/types";
 import type { AdminQuestion, QuestionInput, QuestionKind } from "../../shared/types";
 import { h, replaceChildren } from "../lib/dom";
 import { questionId } from "../lib/id";
+import { plain } from "../lib/markdown";
 import { fr } from "../lib/typo";
 
 export interface QuestionEditor {
@@ -36,7 +37,7 @@ export function questionEditor(onSubmit: (input: QuestionInput, editing: boolean
   let baseline: string;
 
   const heading = h("h3");
-  const text = h("textarea", { id: "q-text", rows: "2", maxlength: String(LIMITS.question), required: true });
+  const text = h("textarea", { id: "q-text", "aria-describedby": "q-format", rows: "2", maxlength: String(LIMITS.question), required: true });
   const kindSelect = h(
     "select",
     { id: "q-kind" },
@@ -63,6 +64,7 @@ export function questionEditor(onSubmit: (input: QuestionInput, editing: boolean
     heading,
     h("label", { for: "q-text" }, "Question"),
     text,
+    h("p", { class: "format-help", id: "q-format" }, "Mise en forme, pour la question comme pour les réponses : **gras**, *italique*, __souligné__, ~~barré~~."),
     h("label", { for: "q-kind" }, "Type"),
     kindSelect,
     h("fieldset", {}, legend, rows, add),
@@ -223,7 +225,7 @@ export function questionEditor(onSubmit: (input: QuestionInput, editing: boolean
       text.value = question.text;
       kindSelect.value = question.kind;
       shuffleBox.checked = question.shuffle;
-      heading.textContent = `Modifier : ${fr(question.text)}`;
+      heading.textContent = `Modifier : ${fr(plain(question.text))}`;
       submit.textContent = "Enregistrer";
       error.textContent = "";
       baseline = snapshot();

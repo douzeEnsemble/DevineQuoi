@@ -4,6 +4,7 @@ import { fakeConnection } from "../test/fakeConnection";
 import { adminQuestion, adminView, playerView } from "../test/factories";
 import { renderQrSvg } from "../lib/qr";
 import { mountPrint } from "./print";
+import { fr } from "../lib/typo";
 
 vi.mock("../lib/qr", () => ({ renderQrSvg: vi.fn(async () => "<svg></svg>") }));
 
@@ -55,7 +56,7 @@ describe("planche de QR codes", () => {
     mount();
     connection.emitView(adminView({ questions: [adminQuestion({ text: "Un ?" }), adminQuestion({ id: "q2abcd9z", text: "Deux ?" })] }));
     const cards = Array.from(root.querySelectorAll(".sheet figure"));
-    expect(cards.map((card) => card.querySelector("figcaption")!.textContent)).toEqual(["RejoindreScanne pour rejoindre la partieRallyeRallye · ABC123", "Question 1Scanne pour répondreUn ?Rallye · ABC123", "Question 2Scanne pour répondreDeux ?Rallye · ABC123"]);
+    expect(cards.map((card) => card.querySelector("figcaption")!.textContent)).toEqual(["RejoindreScanne pour rejoindre la partieRallyeRallye · ABC123", `Question 1Scanne pour répondreUn${fr(" ?")}Rallye · ABC123`, `Question 2Scanne pour répondreDeux${fr(" ?")}Rallye · ABC123`]);
     expect(cards.map((card) => card.querySelector(".qr")!.getAttribute("aria-label"))).toEqual(["QR code pour rejoindre la partie", "QR code de la question 1", "QR code de la question 2"]);
     expect(root.querySelector("h1")!.textContent).toBe("QR codes : Rallye");
   });
@@ -92,7 +93,7 @@ describe("structure", () => {
   it("a une structure exacte", () => {
     mount();
     connection.emitView(adminView({ questions: [adminQuestion({ text: "Un ?" })] }));
-    expect(root.innerHTML.replace(/<div class="qr"[^>]*>/g, '<div class="qr">')).toMatchInlineSnapshot(`"<div class="page-body"><div class="no-print"><h1>QR codes : Rallye</h1><p>Découpe chaque carte et pose-la près de l'objet correspondant.</p><p class="hint">Les numéros suivent l'ordre actuel des questions : imprime une fois l'ordre arrêté, car la partie démarrée ne se réordonne plus.</p><p class="hint">À l'impression, laisse l'échelle à 100 % : réduit, un QR code se scanne moins bien.</p><label class="check" for="with-text"><input id="with-text" type="checkbox"><span>Imprimer aussi le texte des questions (il peut donner un indice)</span></label><p class="actions"><button type="button" class="btn primary">Imprimer</button><a class="btn" href="#/admin/ABC123/ttttttttttttttttttttttttttttttttttttttttttt">Retour à la partie</a></p></div><div class="sheet"><figure class="qr-card"><div class="qr"></div><figcaption><strong class="qr-number">Rejoindre</strong><span class="qr-invite">Scanne pour rejoindre la partie</span><span class="qr-text">Rallye</span><span class="qr-code">Rallye · ABC123</span></figcaption></figure><figure class="qr-card"><div class="qr"></div><figcaption><strong class="qr-number">Question 1</strong><span class="qr-invite">Scanne pour répondre</span><span class="qr-text">Un ?</span><span class="qr-code">Rallye · ABC123</span></figcaption></figure></div></div>"`);
+    expect(root.innerHTML.replace(/<div class="qr"[^>]*>/g, '<div class="qr">')).toMatchInlineSnapshot(`"<div class="page-body"><div class="no-print"><h1>QR codes : Rallye</h1><p>Découpe chaque carte et pose-la près de l'objet correspondant.</p><p class="hint">Les numéros suivent l'ordre actuel des questions : imprime une fois l'ordre arrêté, car la partie démarrée ne se réordonne plus.</p><p class="hint">À l'impression, laisse l'échelle à 100 % : réduit, un QR code se scanne moins bien.</p><label class="check" for="with-text"><input id="with-text" type="checkbox"><span>Imprimer aussi le texte des questions (il peut donner un indice)</span></label><p class="actions"><button type="button" class="btn primary">Imprimer</button><a class="btn" href="#/admin/ABC123/ttttttttttttttttttttttttttttttttttttttttttt">Retour à la partie</a></p></div><div class="sheet"><figure class="qr-card"><div class="qr"></div><figcaption><strong class="qr-number">Rejoindre</strong><span class="qr-invite">Scanne pour rejoindre la partie</span><span class="qr-text">Rallye</span><span class="qr-code">Rallye · ABC123</span></figcaption></figure><figure class="qr-card"><div class="qr"></div><figcaption><strong class="qr-number">Question 1</strong><span class="qr-invite">Scanne pour répondre</span><span class="qr-text">Un ?</span><span class="qr-code">Rallye · ABC123</span></figcaption></figure></div></div>"`);
     connection.emitView(playerView());
     expect(root.innerHTML).toMatchInlineSnapshot(`"<div class="page-body"><h1>Lien d'organisateur invalide</h1><a href="#/">Retour à l'accueil</a></div>"`);
   });

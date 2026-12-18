@@ -9,6 +9,7 @@ import { browserPushDeps } from "../lib/pushBrowser";
 import { routeHash } from "../lib/route";
 import type { Deps } from "./deps";
 import { mountPlayerPage } from "./playerPage";
+import { md } from "../lib/markdown";
 
 // Une fois dévoilée, la ligne dit mon bilan : on ne rouvre pas chaque question pour le savoir.
 function status(question: PlayerQuestion): string {
@@ -79,7 +80,7 @@ export function mountGame(root: HTMLElement, code: string, deps: Deps): () => vo
               "li",
               { class: "row" },
               // Le même numéro que sur le QR code posé près de l'objet.
-              h("a", { href: routeHash({ name: "question", code, questionId: question.id }) }, fr(`Question ${view.questions.indexOf(question) + 1} · ${question.text}`)),
+              h("a", { href: routeHash({ name: "question", code, questionId: question.id }) }, fr(`Question ${view.questions.indexOf(question) + 1} · `), ...md(question.text)),
               // La première question encore à faire est signalée à la place de « À répondre » : une seule pastille.
               h("span", { class: "states" }, h("span", { class: `badge${statusClass(question)}` }, status(question))),
             ),

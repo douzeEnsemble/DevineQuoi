@@ -86,17 +86,6 @@ describe("répondre", () => {
     expect(root.querySelector<HTMLButtonElement>("form button")!.disabled).toBe(false);
   });
 
-  it("laisse passer le téléphone à un autre joueur depuis le billet", () => {
-    connection.emitView(playerView({ questions: [playerQuestion({ choice: 0 })] }));
-    const switcher = root.querySelector<HTMLDetailsElement>("details.switcher")!;
-    expect(switcher.open).toBe(false);
-    root.querySelector<HTMLButtonElement>(".ticket button")!.click();
-    expect(switcher.open).toBe(true);
-    expect(document.activeElement).toBe(switcher.querySelector("summary"));
-    switcher.remove();
-    expect(() => root.querySelector<HTMLButtonElement>(".ticket button")!.click()).not.toThrow();
-  });
-
   it("dit « Envoi… » après l'envoi, et rend la main si le serveur ne répond pas", () => {
     vi.useFakeTimers();
     connection.emitView(playerView());
@@ -269,6 +258,12 @@ describe("après ma réponse", () => {
     expect(root.querySelector(".page-body form")).toBeNull();
   });
 
+  it("invite à scanner un autre code tant qu'il reste une question à faire", () => {
+    connection.emitView(playerView({ questions: [playerQuestion({ choice: 0 }), playerQuestion({ id: "q2abcd9z" })] }));
+    expect(text()).toContain("Scanne un autre code pour continuer.");
+    expect(text()).not.toContain("C'était la dernière");
+  });
+
   it("ne propose plus de changer une fois la question fermée", () => {
     connection.emitView(playerView({ questions: [playerQuestion({ choice: 0, closed: true })] }));
     expect(root.querySelector(".ticket")).not.toBeNull();
@@ -280,7 +275,9 @@ describe("après ma réponse", () => {
     expect(root.querySelector(".verdict")!.textContent).toBe("Ta réponse : Un chien");
     expect(text()).toContain("38 % des joueurs ont répondu comme toi (3 sur 8, tu comptes dedans).");
     expect(root.querySelector(".stamp")!.textContent).toBe("Réponse enregistrée");
-    expect(text()).toContain("Rendez-vous quand l'organisateur montrera les résultats. Tu as répondu à 1 question sur 1.");
+    expect(text()).toContain("C'était la dernière : rendez-vous quand l'organisateur montrera les résultats.");
+    expect(text()).toContain("Tu as répondu à 1 question sur 1.");
+    expect(text()).not.toContain("Scanne un autre code");
     expect(root.querySelector(".notify button")!.textContent).toBe("Me prévenir des résultats");
     expect(root.querySelector(".page-body form")).toBeNull();
   });
@@ -472,7 +469,7 @@ describe("structure", () => {
     connection.emitView(playerView({ questions: [playerQuestion({ closed: true })] }));
     expect(html()).toMatchInlineSnapshot(`"<p class="warning" role="status"></p><div class="page-body"><h1 class="question-title">Que voit-on ?</h1><p class="hint">Question 1 sur 1 · Rallye</p><p>Les réponses à cette question sont fermées.</p><p class="nav-links"><a class="btn" href="#/p/ABC123">Toutes les questions</a></p></div><div class="banner-slot"></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Changer de joueur (tu es Léa)</summary><form class="inline-form" novalidate=""><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
     connection.emitView(playerView({ questions: [playerQuestion({ choice: 1, agree: { count: 1, total: 2 } }), other] }));
-    expect(html()).toMatchInlineSnapshot(`"<p class="warning" role="status"></p><div class="page-body"><h1 class="question-title">Que voit-on ?</h1><p class="hint">Question 1 sur 2 · Rallye</p><section class="ticket"><p class="stamp">Réponse enregistrée</p><p class="verdict">Ta réponse : Un chien</p><p>50 % des joueurs ont répondu comme toi (1 sur 2, tu comptes dedans).</p><p>Rendez-vous quand l'organisateur montrera les résultats. Tu as répondu à 1 question sur 2.</p><p><button type="button" class="link-button">Passer le téléphone à un autre joueur</button></p><p><button type="button" class="link-button">Changer ma réponse</button></p></section><div class="notify"><button type="button" class="btn">Me prévenir des résultats</button><p class="hint">Les notifications ne concernent que cette partie.</p></div><p class="nav-links"><a href="#/q/ABC123/q2abcd9z">Question suivante</a><a class="btn" href="#/p/ABC123">Toutes les questions</a></p></div><div class="banner-slot"></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Changer de joueur (tu es Léa)</summary><form class="inline-form" novalidate=""><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
+    expect(html()).toMatchInlineSnapshot(`"<p class="warning" role="status"></p><div class="page-body"><h1 class="question-title">Que voit-on ?</h1><p class="hint">Question 1 sur 2 · Rallye</p><section class="ticket"><p class="stamp">Réponse enregistrée</p><p class="verdict">Ta réponse : Un chien</p><p>50 % des joueurs ont répondu comme toi (1 sur 2, tu comptes dedans).</p><p>Scanne un autre code pour continuer.</p><p class="hint">Tu as répondu à 1 question sur 2.</p><p><button type="button" class="link-button">Changer ma réponse</button></p></section><div class="notify"><button type="button" class="btn">Me prévenir des résultats</button><p class="hint">Les notifications ne concernent que cette partie.</p></div><p class="nav-links"><a href="#/q/ABC123/q2abcd9z">Question suivante</a><a class="btn" href="#/p/ABC123">Toutes les questions</a></p></div><div class="banner-slot"></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Changer de joueur (tu es Léa)</summary><form class="inline-form" novalidate=""><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
     connection.emitView(playerView({ questions: [playerQuestion({ choice: 1, revealed: true, closed: true, result: { counts: [1, 1, 0], correct: 1 } })] }));
     expect(html()).toMatchInlineSnapshot(`"<p class="warning" role="status"></p><div class="page-body"><h1 class="question-title">Que voit-on ?</h1><p class="hint">Question 1 sur 1 · Rallye</p><p class="stamp stamp-big stamp-won">Bonne réponse</p><ul class="results has-correct"><li class="result"><span class="result-label">Un chat</span><span class="result-track" aria-hidden="true"><span class="result-bar" style="--w:50%"></span></span><span class="result-count">1 (50 %)</span></li><li class="result is-correct is-mine"><span class="result-label">Un chien</span><span class="result-tags"><span class="badge">✓ Bonne réponse</span><span class="badge">Ta réponse</span></span><span class="result-track" aria-hidden="true"><span class="result-bar" style="--w:50%"></span></span><span class="result-count">1 (50 %)</span></li><li class="result"><span class="result-label">Un lapin</span><span class="result-track" aria-hidden="true"><span class="result-bar" style="--w:0%"></span></span><span class="result-count">0 (0 %)</span></li></ul><p class="nav-links"><a class="btn" href="#/p/ABC123">Toutes les questions</a></p></div><div class="banner-slot"></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Changer de joueur (tu es Léa)</summary><form class="inline-form" novalidate=""><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
   });
@@ -526,5 +523,15 @@ describe("réponses mélangées", () => {
     connection.emitView(playerView());
     expect(localStorage.getItem(KEY)).toBeNull();
     expect(Array.from(root.querySelectorAll("label.choice")).map((l) => l.textContent)).toEqual(["Un chat", "Un chien", "Un lapin"]);
+  });
+});
+
+
+describe("mise en forme", () => {
+  it("met en forme la question et les réponses, sans les signes dans le titre de l'onglet", () => {
+    connection.emitView(playerView({ questions: [playerQuestion({ text: "Que voit-on **ici** ?", answers: ["Un *chat*", "Un __chien__", "Un ~~lapin~~"] })] }));
+    expect(root.querySelector("h1 strong")!.textContent).toBe("ici");
+    expect(Array.from(root.querySelectorAll("label.choice span")).map((span) => span.innerHTML)).toEqual(["Un <em>chat</em>", "Un <u>chien</u>", "Un <s>lapin</s>"]);
+    expect(document.title).toBe(`Que voit-on ici${"\u202f"}? · DevineQuoi`.replace("\u202f", " "));
   });
 });
