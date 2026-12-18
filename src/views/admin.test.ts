@@ -223,7 +223,7 @@ describe("brouillon", () => {
     expect(connection.send).toHaveBeenCalledExactlyOnceWith({ type: "deleteGame" });
     connection.emitGone();
     expect(body().querySelector("h1")!.textContent).toBe("Partie supprimée");
-    expect(body().textContent).toContain("effacées");
+    expect(body().innerHTML).toMatchInlineSnapshot(`"<h1>Partie supprimée</h1><p>La partie, ses questions et les réponses sont effacées.</p><a href="#/">Retour à l'accueil</a>"`);
     expect(ownedGames().some((game) => game.code === "ABC123")).toBe(false);
   });
 
