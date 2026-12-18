@@ -64,7 +64,7 @@ for (const scheme of ["light", "dark"] as const) {
 
 test("axe : affichage adapté activé", async ({ page }) => {
   await page.goto("/");
-  await page.getByText("Affichage : thème et texte adapté").click();
-  await page.getByRole("button", { name: /Affichage adapté/ }).click();
+  await page.getByRole("button", { name: "Apparence et accessibilité" }).click();
+  await page.getByLabel("Affichage adapté").check();
   expect(await violations(page)).toEqual([]);
 });
