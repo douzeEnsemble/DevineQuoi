@@ -9,7 +9,8 @@ export interface QuestionEditor {
   // Le bouton « Ajouter une question » et le formulaire, ensemble.
   element: HTMLElement;
   form: HTMLFormElement;
-  edit(question: AdminQuestion): void;
+  // `number` : sa place dans la liste (à partir de 1), la même que sur sa carte et sur son QR code.
+  edit(question: AdminQuestion, number: number): void;
   // Tant qu'il y a des questions, le formulaire reste replié derrière son bouton :
   // ouvert sans rien à remplir, il ferait croire qu'il en manque une.
   setHasQuestions(has: boolean): void;
@@ -212,7 +213,7 @@ export function questionEditor(onSubmit: (input: QuestionInput, editing: boolean
   return {
     element,
     form,
-    edit(question) {
+    edit(question, number) {
       editingId = question.id;
       kind = question.kind;
       answers = [...question.answers];
@@ -225,7 +226,7 @@ export function questionEditor(onSubmit: (input: QuestionInput, editing: boolean
       text.value = question.text;
       kindSelect.value = question.kind;
       shuffleBox.checked = question.shuffle;
-      heading.textContent = `Modifier : ${fr(plain(question.text))}`;
+      heading.textContent = `Modifier la question ${number} : ${fr(plain(question.text))}`;
       submit.textContent = "Enregistrer";
       error.textContent = "";
       baseline = snapshot();

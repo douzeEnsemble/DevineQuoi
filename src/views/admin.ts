@@ -176,6 +176,11 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
     );
   }
 
+  // Dupliquer et supprimer servent rarement, et supprimer ne se défait pas : repliés, on ne tombe pas dessus par hasard.
+  function rareActions(view: AdminView): HTMLElement {
+    return h("details", { class: "more-actions" }, h("summary", {}, "Dupliquer ou supprimer la partie"), duplicatePanel(view), deletePanel());
+  }
+
   function renderDraft(view: AdminView, owner: HTMLElement): Child[] {
     const title = h("input", { id: "title", type: "text", maxlength: "80", value: view.title, required: true });
     const titleForm = h("form", { class: "inline-form" }, h("label", { for: "title" }, "Titre de la partie"), title, h("button", { type: "submit", class: "btn" }, "Renommer"));
@@ -195,7 +200,7 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
         { class: "cards" },
         ...view.questions.map((question, index) => {
           const edit = h("button", { type: "button", class: "btn" }, "Modifier");
-          edit.addEventListener("click", () => editor.edit(question));
+          edit.addEventListener("click", () => editor.edit(question, index + 1));
           const copy = h("button", { type: "button", class: "btn" }, "Copier");
           copy.addEventListener("click", () =>
             send({
@@ -258,9 +263,8 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
         h("p", { class: "actions" }, h("a", { class: "btn", href: routeHash({ name: "print", code, token }) }, "Imprimer les QR codes")),
         h("details", { class: "link-block" }, h("summary", {}, "Renommer la partie"), titleForm),
       ),
-      duplicatePanel(view),
-      deletePanel(),
-      // À portée de pouce, même formulaire ouvert : « Démarrer » ne se défait pas, il est seul dans sa barre.
+      rareActions(view),
+      // En bas de la page, à la suite du reste : flottante, la barre recouvrait le formulaire sur mobile., même formulaire ouvert : « Démarrer » ne se défait pas, il est seul dans sa barre.
       hasQuestions && h("div", { class: "next-bar draft-bar" }, h("p", { class: "next-info" }, "Démarrer fige la liste : plus de nouvelle question ensuite."), confirmButton("Démarrer la partie", "Confirmer : démarrer", start, "btn primary"), startError),
     ];
   }
@@ -274,7 +278,7 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
       ...view.questions.map((question, index) => {
         // Corriger une coquille : possible tant que personne n'a répondu et que rien n'est dévoilé.
         const fix = h("button", { type: "button", class: "btn" }, "Corriger");
-        fix.addEventListener("click", () => editor.edit(question));
+        fix.addEventListener("click", () => editor.edit(question, index + 1));
         // Le repli n'existe que s'il contient quelque chose.
         const gestures = question.revealed ? [] : [question.answered === 0, !question.closed, index !== nextIndex].filter(Boolean);
         return h(
@@ -395,9 +399,8 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
     return [
       h("section", { class: "panel" }, h("h2", {}, "Partager"), linkBlock("Inviter des joueurs (lien et QR code)", routeUrl({ name: "game", code })), h("p", { class: "actions" }, h("a", { class: "btn", href: routeHash({ name: "print", code, token }) }, "Imprimer les QR codes"))),
       h("section", { class: "panel" }, h("h2", {}, "Déroulement"), navigationOption(view)),
-      duplicatePanel(view),
       h("section", { class: "panel" }, h("h2", {}, "Accès organisateur"), owner),
-      deletePanel(),
+      rareActions(view),
     ];
   }
 

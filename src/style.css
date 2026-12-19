@@ -802,3 +802,11 @@ fieldset.choices { counter-reset: choice; }
 /* Mise en forme saisie par l'organisateur (lib/markdown.ts). */
 u { text-decoration: underline; text-underline-offset: 0.15em; }
 code { font-family: ui-monospace, monospace; font-size: 0.92em; padding: 0 0.25em; border-radius: 0.25em; background: color-mix(in srgb, currentColor 10%, transparent); }
+
+/* « Démarrer » en préparation : à la suite de la page, pas flottant (il recouvrait le formulaire sur mobile). */
+.next-bar.draft-bar { position: static; bottom: auto; border: 1px solid var(--border); border-radius: var(--radius-md); margin-top: 0; }
+.page-body:has(.draft-bar) { padding-bottom: 1rem; }
+/* Dupliquer / supprimer : repliés, leurs panneaux perdent leur cadre. */
+.more-actions { margin: 0 0 1rem; }
+.more-actions summary { cursor: pointer; font-weight: 600; min-height: 2.75rem; display: flex; align-items: center; color: var(--text-soft); }
+.more-actions .panel { border: 0; padding: 0.5rem 0 0; margin: 0; background: none; }
