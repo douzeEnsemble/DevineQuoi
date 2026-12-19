@@ -59,7 +59,7 @@ describe("questionEditor", () => {
     submit();
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ place: "Sous l'escalier" });
     expect(q<HTMLInputElement>("#q-place").value).toBe("");
-    editor.edit({ ...existing, place: "Au salon" });
+    editor.edit({ ...existing, place: "Au salon" }, 1);
     expect(q<HTMLInputElement>("#q-place").value).toBe("Au salon");
   });
 
@@ -69,7 +69,7 @@ describe("questionEditor", () => {
     editor.setStarted(true);
     expect(q<HTMLFormElement>("form").hidden).toBe(true);
     expect(button("Ajouter une question").hidden).toBe(true);
-    editor.edit(existing);
+    editor.edit(existing, 1);
     expect(q<HTMLFormElement>("form").hidden).toBe(false);
     expect(button("Ajouter une question").hidden).toBe(true);
     button("Annuler").click();
@@ -89,7 +89,7 @@ describe("questionEditor", () => {
     editor.setStarted(true);
     expect(q<HTMLFormElement>("form").hidden).toBe(true);
     expect(q(".editor .hint").textContent).toBe("");
-    editor.edit(existing);
+    editor.edit(existing, 1);
     editor.setStarted(true);
     expect(q<HTMLFormElement>("form").hidden).toBe(false);
   });
@@ -101,7 +101,7 @@ describe("questionEditor", () => {
     expect(button("Annuler").hidden).toBe(false);
     type(q<HTMLTextAreaElement>("textarea"), "");
     expect(cancel().hidden).toBe(true);
-    editor.edit(existing);
+    editor.edit(existing, 1);
     expect(button("Annuler").hidden).toBe(false);
   });
 
@@ -122,10 +122,10 @@ describe("questionEditor", () => {
     const editor = questionEditor(onSubmit, onClose);
     document.body.replaceChildren(editor.element);
     const cancel = () => editor.element.querySelector<HTMLButtonElement>("form.editor .actions button:not([type=submit])")!;
-    editor.edit(existing);
+    editor.edit(existing, 1);
     editor.form.dispatchEvent(new Event("submit", { cancelable: true }));
     expect(onClose).toHaveBeenLastCalledWith("q1abcd9z", true);
-    editor.edit(existing);
+    editor.edit(existing, 1);
     cancel().click();
     expect(onClose).toHaveBeenLastCalledWith("q1abcd9z", false);
     editor.setHasQuestions(true);
@@ -157,9 +157,9 @@ describe("questionEditor", () => {
   it("garde le bloc « Où est l'objet ? » replié tant qu'il est vide, et l'ouvre pour une question qui en a un", () => {
     const { editor, q } = setup();
     expect(q<HTMLDetailsElement>("details.place-block").open).toBe(false);
-    editor.edit({ ...existing, place: "Au salon" });
+    editor.edit({ ...existing, place: "Au salon" }, 1);
     expect(q<HTMLDetailsElement>("details.place-block").open).toBe(true);
-    editor.edit(existing);
+    editor.edit(existing, 1);
     expect(q<HTMLDetailsElement>("details.place-block").open).toBe(false);
   });
 
@@ -168,7 +168,7 @@ describe("questionEditor", () => {
     expect(button("Ajouter la question").className).toBe("btn primary");
     editor.setHasQuestions(true);
     expect(button("Ajouter la question").className).toBe("btn");
-    editor.edit(existing);
+    editor.edit(existing, 1);
     expect(button("Enregistrer").className).toBe("btn primary");
   });
 
@@ -281,8 +281,8 @@ describe("questionEditor", () => {
 
   it("charge une question pour la modifier, puis la renvoie avec son identifiant", () => {
     const { editor, q, inputs, radios, type, submit, button } = setup();
-    editor.edit(existing);
-    expect(q("h3").textContent).toBe("Modifier : Que voit-on\u202f?");
+    editor.edit(existing, 1);
+    expect(q("h3").textContent).toBe("Modifier la question 1 : Que voit-on\u202f?");
     expect(q<HTMLTextAreaElement>("textarea").value).toBe("Que voit-on ?");
     expect(inputs().map((i) => i.value)).toEqual(["Un chat", "Un chien", "Un lapin"]);
     expect(radios().map((r) => r.checked)).toEqual([false, false, true]);
@@ -298,7 +298,7 @@ describe("questionEditor", () => {
 
   it("charge un sondage sans bonne réponse, la première étant cochée par défaut", () => {
     const { editor, q, radios } = setup();
-    editor.edit({ ...existing, kind: "poll", correct: null });
+    editor.edit({ ...existing, kind: "poll", correct: null }, 1);
     expect(q<HTMLSelectElement>("select").value).toBe("poll");
     expect(radios().map((r) => r.checked)).toEqual([true, false, false]);
   });
@@ -306,14 +306,14 @@ describe("questionEditor", () => {
   it("annule une modification et efface l'erreur affichée", () => {
     const { editor, q, button, submit } = setup();
     submit();
-    editor.edit(existing);
+    editor.edit(existing, 1);
     expect(q(".error").textContent).toBe("");
     button("Annuler").click();
     expect(q("h3").textContent).toBe("Nouvelle question");
     expect(q<HTMLTextAreaElement>("textarea").value).toBe("");
     submit();
     expect(q(".error").textContent).not.toBe("");
-    editor.edit(existing);
+    editor.edit(existing, 1);
     expect(q(".error").textContent).toBe("");
     button("Annuler").click();
     expect(q(".error").textContent).toBe("");
@@ -328,8 +328,8 @@ describe("structure", () => {
     select.value = "poll";
     select.dispatchEvent(new Event("change"));
     expect(editor.element.outerHTML).toMatchInlineSnapshot(`"<div class="editor-wrap"><button type="button" class="btn" hidden="">Ajouter une question</button><form class="editor" novalidate=""><h3>Nouvelle question</h3><label for="q-text">Question</label><textarea id="q-text" aria-describedby="q-format" rows="2" maxlength="200" required=""></textarea><p class="format-help" id="q-format">Mise en forme, pour la question comme pour les réponses : **gras**, *italique*, __souligné__, ~~barré~~.</p><label for="q-kind">Type</label><select id="q-kind"><option value="quiz">Quiz (une bonne réponse)</option><option value="poll">Sondage (pas de bonne réponse)</option></select><fieldset><legend>Réponses proposées</legend><div class="answer-rows"><div class="answer-row"><label class="radio-hit" hidden=""><input type="radio" name="q-correct" aria-label="La réponse 1 est la bonne" checked=""></label><input type="text" aria-label="Réponse 1" maxlength="80" value=""><button type="button" class="btn" aria-label="Retirer la réponse 1" disabled="">✕</button></div><div class="answer-row"><label class="radio-hit" hidden=""><input type="radio" name="q-correct" aria-label="La réponse 2 est la bonne"></label><input type="text" aria-label="Réponse 2" maxlength="80" value=""><button type="button" class="btn" aria-label="Retirer la réponse 2" disabled="">✕</button></div></div><button type="button" class="btn">Ajouter une réponse</button></fieldset><details class="place-block"><summary>Où est l'objet ? (facultatif)</summary><label for="q-place">Imprimé sur la carte du QR code, jamais dans les questions</label><input id="q-place" type="text" maxlength="60" placeholder="Ex. sous l'escalier"></details><label class="check" for="q-shuffle"><input id="q-shuffle" type="checkbox"><span>Mélanger l'ordre des réponses, différemment pour chaque joueur</span></label><p class="warning" role="status">Cette question n'est pas enregistrée : clique sur « Ajouter la question ».</p><p class="hint" role="status"></p><p class="error" role="alert"></p><div class="actions"><button type="submit" class="btn primary">Ajouter la question</button><button type="button" class="btn">Annuler</button></div></form></div>"`);
-    editor.edit(existing);
-    expect(editor.element.outerHTML).toMatchInlineSnapshot(`"<div class="editor-wrap"><button type="button" class="btn" hidden="">Ajouter une question</button><form class="editor" novalidate=""><h3>Modifier : Que voit-on ?</h3><label for="q-text">Question</label><textarea id="q-text" aria-describedby="q-format" rows="2" maxlength="200" required=""></textarea><p class="format-help" id="q-format">Mise en forme, pour la question comme pour les réponses : **gras**, *italique*, __souligné__, ~~barré~~.</p><label for="q-kind">Type</label><select id="q-kind"><option value="quiz">Quiz (une bonne réponse)</option><option value="poll">Sondage (pas de bonne réponse)</option></select><fieldset><legend>Réponses proposées (coche la bonne)</legend><div class="answer-rows"><div class="answer-row"><label class="radio-hit"><input type="radio" name="q-correct" aria-label="La réponse 1 est la bonne"></label><input type="text" aria-label="Réponse 1" maxlength="80" value="Un chat"><button type="button" class="btn" aria-label="Retirer la réponse 1">✕</button></div><div class="answer-row"><label class="radio-hit"><input type="radio" name="q-correct" aria-label="La réponse 2 est la bonne"></label><input type="text" aria-label="Réponse 2" maxlength="80" value="Un chien"><button type="button" class="btn" aria-label="Retirer la réponse 2">✕</button></div><div class="answer-row"><label class="radio-hit"><input type="radio" name="q-correct" aria-label="La réponse 3 est la bonne" checked=""></label><input type="text" aria-label="Réponse 3" maxlength="80" value="Un lapin"><button type="button" class="btn" aria-label="Retirer la réponse 3">✕</button></div></div><button type="button" class="btn">Ajouter une réponse</button></fieldset><details class="place-block"><summary>Où est l'objet ? (facultatif)</summary><label for="q-place">Imprimé sur la carte du QR code, jamais dans les questions</label><input id="q-place" type="text" maxlength="60" placeholder="Ex. sous l'escalier"></details><label class="check" for="q-shuffle"><input id="q-shuffle" type="checkbox"><span>Mélanger l'ordre des réponses, différemment pour chaque joueur</span></label><p class="warning" role="status"></p><p class="hint" role="status"></p><p class="error" role="alert"></p><div class="actions"><button type="submit" class="btn primary">Enregistrer</button><button type="button" class="btn">Annuler</button></div></form></div>"`);
+    editor.edit(existing, 1);
+    expect(editor.element.outerHTML).toMatchInlineSnapshot(`"<div class="editor-wrap"><button type="button" class="btn" hidden="">Ajouter une question</button><form class="editor" novalidate=""><h3>Modifier la question 1 : Que voit-on ?</h3><label for="q-text">Question</label><textarea id="q-text" aria-describedby="q-format" rows="2" maxlength="200" required=""></textarea><p class="format-help" id="q-format">Mise en forme, pour la question comme pour les réponses : **gras**, *italique*, __souligné__, ~~barré~~.</p><label for="q-kind">Type</label><select id="q-kind"><option value="quiz">Quiz (une bonne réponse)</option><option value="poll">Sondage (pas de bonne réponse)</option></select><fieldset><legend>Réponses proposées (coche la bonne)</legend><div class="answer-rows"><div class="answer-row"><label class="radio-hit"><input type="radio" name="q-correct" aria-label="La réponse 1 est la bonne"></label><input type="text" aria-label="Réponse 1" maxlength="80" value="Un chat"><button type="button" class="btn" aria-label="Retirer la réponse 1">✕</button></div><div class="answer-row"><label class="radio-hit"><input type="radio" name="q-correct" aria-label="La réponse 2 est la bonne"></label><input type="text" aria-label="Réponse 2" maxlength="80" value="Un chien"><button type="button" class="btn" aria-label="Retirer la réponse 2">✕</button></div><div class="answer-row"><label class="radio-hit"><input type="radio" name="q-correct" aria-label="La réponse 3 est la bonne" checked=""></label><input type="text" aria-label="Réponse 3" maxlength="80" value="Un lapin"><button type="button" class="btn" aria-label="Retirer la réponse 3">✕</button></div></div><button type="button" class="btn">Ajouter une réponse</button></fieldset><details class="place-block"><summary>Où est l'objet ? (facultatif)</summary><label for="q-place">Imprimé sur la carte du QR code, jamais dans les questions</label><input id="q-place" type="text" maxlength="60" placeholder="Ex. sous l'escalier"></details><label class="check" for="q-shuffle"><input id="q-shuffle" type="checkbox"><span>Mélanger l'ordre des réponses, différemment pour chaque joueur</span></label><p class="warning" role="status"></p><p class="hint" role="status"></p><p class="error" role="alert"></p><div class="actions"><button type="submit" class="btn primary">Enregistrer</button><button type="button" class="btn">Annuler</button></div></form></div>"`);
   });
 });
 
@@ -351,11 +351,11 @@ describe("option de mélange", () => {
 
   it("est reprise de la question modifiée, et renvoyée telle quelle", () => {
     const { editor, q, submit } = setup();
-    editor.edit({ ...existing, shuffle: true });
+    editor.edit({ ...existing, shuffle: true }, 1);
     expect(q<HTMLInputElement>("#q-shuffle").checked).toBe(true);
     submit();
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ shuffle: true });
-    editor.edit(existing);
+    editor.edit(existing, 1);
     expect(q<HTMLInputElement>("#q-shuffle").checked).toBe(false);
   });
 });
@@ -406,7 +406,7 @@ describe("formulaire replié", () => {
   it("se referme après la modification d'une question", () => {
     const { editor, button, submit } = setup();
     editor.setHasQuestions(true);
-    editor.edit(existing);
+    editor.edit(existing, 1);
     submit();
     expect(editor.form.hidden).toBe(true);
     expect(button("Ajouter une question").hidden).toBe(false);
@@ -442,7 +442,7 @@ describe("formulaire replié", () => {
   it("s'ouvre de lui-même pour modifier une question, et se referme à l'annulation", () => {
     const { editor, button } = setup();
     editor.setHasQuestions(true);
-    editor.edit(existing);
+    editor.edit(existing, 1);
     expect(editor.form.hidden).toBe(false);
     button("Annuler").click();
     expect(editor.form.hidden).toBe(true);
@@ -518,7 +518,7 @@ describe("question non enregistrée", () => {
 
   it("ne l'est pas pour une question tout juste chargée, mais l'est dès qu'on la change", () => {
     const { editor, q, inputs, type } = setup();
-    editor.edit(existing);
+    editor.edit(existing, 1);
     expect(editor.isDirty()).toBe(false);
     expect(notice(q)).toBe("");
     type(inputs()[0], "Un chaton");

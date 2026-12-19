@@ -147,6 +147,7 @@ test("on duplique une partie démarrée : mêmes questions, nouveaux QR codes, b
   await joinAs(await newPlayer(browser), before, "Léa");
 
   await openTab(admin, "Réglages");
+  await admin.getByText("Dupliquer ou supprimer la partie").click();
   await admin.getByRole("button", { name: "Dupliquer cette partie" }).click();
   await expect(admin.getByRole("heading", { level: 1, name: "Soirée (copie)" })).toBeVisible();
   expect(admin.url()).not.toBe(adminUrl);
@@ -175,6 +176,7 @@ test("on supprime une partie : l'organisateur et les joueurs connectés le voien
   await joinAs(player, url, "Léa");
 
   await openTab(admin, "Réglages");
+  await admin.getByText("Dupliquer ou supprimer la partie").click();
   await admin.getByRole("button", { name: "Supprimer la partie" }).click();
   await admin.getByRole("button", { name: "Confirmer : supprimer la partie" }).click();
   await expect(admin.getByRole("heading", { level: 1, name: "Partie supprimée" })).toBeVisible();
