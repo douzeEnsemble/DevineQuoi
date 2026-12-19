@@ -99,6 +99,8 @@ describe("planche de QR codes", () => {
       boxes()[1].checked = true;
       boxes()[1].dispatchEvent(new Event("change"));
       expect(shown()).toEqual([true, true, true]);
+      connection.emitView(twoQuestions());
+      expect(boxes().map((box) => box.checked)).toEqual([true, true, true]);
     });
 
     it("n'imprime que la partie d'un geste, puis recoche tout", () => {
