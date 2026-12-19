@@ -2,11 +2,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeConnection } from "../test/fakeConnection";
 import { adminQuestion, adminView, playerView } from "../test/factories";
-import { renderQrSvg } from "../lib/qr";
+import { renderQrPng, renderQrSvg } from "../lib/qr";
 import { mountPrint } from "./print";
 import { fr } from "../lib/typo";
 
-vi.mock("../lib/qr", () => ({ renderQrSvg: vi.fn(async () => "<svg></svg>") }));
+vi.mock("../lib/qr", () => ({ renderQrSvg: vi.fn(async () => "<svg></svg>"), renderQrPng: vi.fn(async () => "data:image/png;base64,AAAA") }));
 
 const TOKEN = "t".repeat(43);
 let root: HTMLElement;
@@ -151,6 +151,27 @@ describe("planche de QR codes", () => {
     });
   });
 
+  it("enregistre en image le QR code de chaque carte, sous un nom qui dit laquelle", async () => {
+    const downloads: (string | null)[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      downloads.push(this.getAttribute("download"));
+    });
+    document.body.innerHTML = '<div id="status" role="status"></div>';
+    mount();
+    connection.emitView(adminView({ questions: [adminQuestion({ id: "q1abcd9z" })] }));
+    const saves = Array.from(root.querySelectorAll<HTMLButtonElement>(".qr-card > button"));
+    expect(saves.map((b) => [b.textContent, b.className])).toEqual([
+      ["Enregistrer en image", "btn no-print"],
+      ["Enregistrer en image", "btn no-print"],
+    ]);
+    vi.mocked(renderQrPng).mockClear();
+    saves.forEach((b) => b.click());
+    await vi.waitFor(() => expect(downloads).toHaveLength(2));
+    const base = `${location.origin}${location.pathname}`;
+    expect(vi.mocked(renderQrPng).mock.calls.map(([url]) => url)).toEqual([`${base}#/p/ABC123`, `${base}#/q/ABC123/q1abcd9z`]);
+    expect(downloads).toEqual(["qr-abc123-rejoindre.png", "qr-abc123-question-1.png"]);
+  });
+
   it("n'imprime le texte des questions que si on le demande", () => {
     mount();
     connection.emitView(adminView({ questions: [adminQuestion({ text: "Un ?" })] }));
@@ -171,7 +192,7 @@ describe("structure", () => {
   it("a une structure exacte", () => {
     mount();
     connection.emitView(adminView({ questions: [adminQuestion({ text: "Un ?" })] }));
-    expect(root.innerHTML.replace(/<div class="qr"[^>]*>/g, '<div class="qr">')).toMatchInlineSnapshot(`"<div class="page-body"><div class="no-print"><h1>QR codes : Rallye</h1><p>Découpe chaque carte et pose-la près de l'objet correspondant.</p><p class="hint">Les numéros suivent l'ordre actuel des questions : imprime une fois l'ordre arrêté, car la partie démarrée ne se réordonne plus.</p><p class="hint">À l'impression, laisse l'échelle à 100 % : réduit, un QR code se scanne moins bien.</p><fieldset class="print-choice"><legend>QR codes à imprimer</legend><label class="check"><input type="checkbox" checked="" data-choice="join"><span>Rejoindre la partie</span></label><label class="check"><input type="checkbox" checked="" data-choice="q1abcd9z"><span>Question 1</span></label><p class="actions"><button type="button" class="btn">Tout cocher</button><button type="button" class="btn">Seulement la partie</button></p><p class="warning" role="status"></p></fieldset><label class="check" for="with-text"><input id="with-text" type="checkbox"><span>Imprimer aussi le texte des questions (il peut donner un indice)</span></label><p class="actions"><button type="button" class="btn primary">Imprimer</button><a class="btn" href="#/admin/ABC123/ttttttttttttttttttttttttttttttttttttttttttt">Retour à la partie</a></p></div><div class="sheet"><figure class="qr-card" data-card="join"><div class="qr"></div><figcaption><strong class="qr-number">Rejoindre</strong><span class="qr-invite">Scanne pour rejoindre la partie</span><span class="qr-text">Rallye</span><span class="qr-code">Rallye · ABC123</span></figcaption></figure><figure class="qr-card" data-card="q1abcd9z"><div class="qr"></div><figcaption><strong class="qr-number">Question 1</strong><span class="qr-invite">Scanne pour répondre</span><span class="qr-text">Un ?</span><span class="qr-code">Rallye · ABC123</span></figcaption></figure></div></div>"`);
+    expect(root.innerHTML.replace(/<div class="qr"[^>]*>/g, '<div class="qr">')).toMatchInlineSnapshot(`"<div class="page-body"><div class="no-print"><h1>QR codes : Rallye</h1><p>Découpe chaque carte et pose-la près de l'objet correspondant.</p><p class="hint">Les numéros suivent l'ordre actuel des questions : imprime une fois l'ordre arrêté, car la partie démarrée ne se réordonne plus.</p><p class="hint">À l'impression, laisse l'échelle à 100 % : réduit, un QR code se scanne moins bien.</p><fieldset class="print-choice"><legend>QR codes à imprimer</legend><label class="check"><input type="checkbox" checked="" data-choice="join"><span>Rejoindre la partie</span></label><label class="check"><input type="checkbox" checked="" data-choice="q1abcd9z"><span>Question 1</span></label><p class="actions"><button type="button" class="btn">Tout cocher</button><button type="button" class="btn">Seulement la partie</button></p><p class="warning" role="status"></p></fieldset><label class="check" for="with-text"><input id="with-text" type="checkbox"><span>Imprimer aussi le texte des questions (il peut donner un indice)</span></label><p class="actions"><button type="button" class="btn primary">Imprimer</button><a class="btn" href="#/admin/ABC123/ttttttttttttttttttttttttttttttttttttttttttt">Retour à la partie</a></p></div><div class="sheet"><figure class="qr-card" data-card="join"><div class="qr"></div><figcaption><strong class="qr-number">Rejoindre</strong><span class="qr-invite">Scanne pour rejoindre la partie</span><span class="qr-text">Rallye</span><span class="qr-code">Rallye · ABC123</span></figcaption><button type="button" class="btn no-print">Enregistrer en image</button></figure><figure class="qr-card" data-card="q1abcd9z"><div class="qr"></div><figcaption><strong class="qr-number">Question 1</strong><span class="qr-invite">Scanne pour répondre</span><span class="qr-text">Un ?</span><span class="qr-code">Rallye · ABC123</span></figcaption><button type="button" class="btn no-print">Enregistrer en image</button></figure></div></div>"`);
     connection.emitView(playerView());
     expect(root.innerHTML).toMatchInlineSnapshot(`"<div class="page-body"><h1>Lien d'organisateur invalide</h1><a href="#/">Retour à l'accueil</a></div>"`);
   });

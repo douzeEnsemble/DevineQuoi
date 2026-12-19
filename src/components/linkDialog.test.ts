@@ -44,13 +44,13 @@ describe("openLinkDialog", () => {
     expect(document.getElementById("link-dialog-title")!.textContent).toBe("Question 1");
     expect(box.querySelector(".qr")!.getAttribute("aria-label")).toBe("QR code : Question 1");
     expect(box.querySelector("code")!.textContent).toBe(URL_);
-    expect(buttons().map((b) => b.textContent)).toEqual(["×", "Copier le lien"]);
+    expect(buttons().map((b) => b.textContent)).toEqual(["×", "Copier le lien", "Enregistrer en image"]);
     expect(document.activeElement).toBe(box);
   });
 
   it("a une structure exacte", () => {
     open();
-    expect(document.body.innerHTML).toMatchInlineSnapshot(`"<div id="status" role="status"></div><button></button><div class="prefs-overlay"><div class="prefs-dialog link-dialog" role="dialog" aria-modal="true" aria-labelledby="link-dialog-title" tabindex="-1"><button type="button" class="prefs-close" aria-label="Fermer"><span aria-hidden="true">×</span></button><h2 id="link-dialog-title">Question 1</h2><div class="qr" role="img" aria-label="QR code : Question 1"></div><p><code>https://devinequoi.test/#/q/ABC123/q1abcd9z</code></p><p class="actions"><button type="button" class="btn">Copier le lien</button></p></div></div>"`);
+    expect(document.body.innerHTML).toMatchInlineSnapshot(`"<div id="status" role="status"></div><button></button><div class="prefs-overlay"><div class="prefs-dialog link-dialog" role="dialog" aria-modal="true" aria-labelledby="link-dialog-title" tabindex="-1"><button type="button" class="prefs-close" aria-label="Fermer"><span aria-hidden="true">×</span></button><h2 id="link-dialog-title">Question 1</h2><div class="qr" role="img" aria-label="QR code : Question 1"></div><p><code>https://devinequoi.test/#/q/ABC123/q1abcd9z</code></p><p class="actions"><button type="button" class="btn">Copier le lien</button><button type="button" class="btn">Enregistrer en image</button></p></div></div>"`);
   });
 
   it("copie le lien", async () => {
@@ -66,7 +66,7 @@ describe("openLinkDialog", () => {
     const share = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "share", { value: share, configurable: true });
     open();
-    expect(buttons().map((b) => b.textContent)).toEqual(["×", "Copier le lien", "Partager"]);
+    expect(buttons().map((b) => b.textContent)).toEqual(["×", "Copier le lien", "Partager", "Enregistrer en image"]);
     buttons()[2].click();
     expect(share).toHaveBeenCalledExactlyOnceWith({ title: "Question 1", url: URL_ });
   });
@@ -101,7 +101,7 @@ describe("openLinkDialog", () => {
 
   it("garde le focus dans le dialogue avec Tab et Maj+Tab, et ignore les autres touches", () => {
     open();
-    const [close, copy] = buttons();
+    const [close, copy, save] = buttons();
     const press = (init: KeyboardEventInit) => {
       const event = new KeyboardEvent("keydown", { cancelable: true, ...init });
       document.dispatchEvent(event);
@@ -112,12 +112,14 @@ describe("openLinkDialog", () => {
     expect(press({ key: "Tab" })).toBe(true);
     expect(document.activeElement).toBe(close);
     expect(press({ key: "Tab", shiftKey: true })).toBe(true);
-    expect(document.activeElement).toBe(copy);
+    expect(document.activeElement).toBe(save);
     // Depuis le milieu : le navigateur fait son travail.
     close.focus();
     expect(press({ key: "Tab" })).toBe(false);
     copy.focus();
     expect(press({ key: "Tab", shiftKey: true })).toBe(false);
+    expect(press({ key: "Tab" })).toBe(false);
+    save.focus();
     expect(press({ key: "Tab" })).toBe(true);
     expect(document.activeElement).toBe(close);
   });
