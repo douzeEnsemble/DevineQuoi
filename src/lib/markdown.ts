@@ -37,22 +37,24 @@ function parse(text: string): Part[] {
     plain = "";
   };
   for (let i = 0; i < text.length; ) {
-    if (text[i] === "\\" && i + 1 < text.length && ESCAPABLE.includes(text[i + 1])) {
+    if (text[i] === "\\" && ESCAPABLE.includes(text[i + 1])) {
       plain += text[i + 1];
       i += 2;
       continue;
     }
-    const mark = MARKS.find(({ open }) => text.startsWith(open, i) && i + open.length < text.length && !/\s/.test(text[i + open.length]));
-    const end = mark ? closing(text, mark.open, i + mark.open.length + 1) : -1;
-    if (mark && end !== -1) {
-      flush();
-      const inner = text.slice(i + mark.open.length, end);
-      parts.push({ tag: mark.tag, children: mark.tag === "code" ? [inner] : parse(inner) });
-      i = end + mark.open.length;
-    } else {
-      plain += text[i];
-      i += 1;
+    const mark = MARKS.find(({ open }) => text.startsWith(open, i) && !/\s/.test(text[i + open.length]));
+    if (mark) {
+      const end = closing(text, mark.open, i + mark.open.length + 1);
+      if (end !== -1) {
+        flush();
+        const inner = text.slice(i + mark.open.length, end);
+        parts.push({ tag: mark.tag, children: mark.tag === "code" ? [inner] : parse(inner) });
+        i = end + mark.open.length;
+        continue;
+      }
     }
+    plain += text[i];
+    i += 1;
   }
   flush();
   return parts;

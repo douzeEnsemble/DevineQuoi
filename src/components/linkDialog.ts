@@ -1,6 +1,7 @@
 import { h } from "../lib/dom";
 import { copyButton, shareButton } from "./linkActions";
 import { qrBlock } from "./qrBlock";
+import { saveQrButton } from "./saveQrButton";
 
 const FOCUSABLE = "button";
 
@@ -21,7 +22,7 @@ export function openLinkDialog(opener: HTMLElement, url: string, label: string):
     h("h2", { id: "link-dialog-title" }, label),
     qrBlock(url, `QR code : ${label}`),
     h("p", {}, h("code", {}, url)),
-    h("p", { class: "actions" }, copyButton("Copier le lien", url), shareButton(label, url)),
+    h("p", { class: "actions" }, copyButton("Copier le lien", url), shareButton(label, url), saveQrButton(url, label)),
   );
   const overlay = h("div", { class: "prefs-overlay" }, dialog);
 

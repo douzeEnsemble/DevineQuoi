@@ -24,6 +24,22 @@ describe("md", () => {
   it("garde le texte autour", () => {
     expect(html("De quelle couleur est le **chat** ?")).toBe(`De quelle couleur est le <strong>chat</strong>${fr(" ?")}`);
   });
+  it("ne ferme une marque que sur un signe qui n'est ni échappé, ni précédé d'une espace", () => {
+    expect(html("*a\\*b*")).toBe("<em>a*b</em>");
+    expect(html("__a __ b__")).toBe("<u>a __ b</u>");
+    expect(html("*a \\* b*")).toBe("<em>a * b</em>");
+  });
+  it("ne ferme pas une italique sur un signe de gras", () => {
+    expect(html("*a**b** c*")).toBe("<em>a<strong>b</strong> c</em>");
+    expect(html("*a**b*")).toBe("<em>a**b</em>");
+  });
+  it("laisse en texte une marque jamais refermée, où qu'elle soit", () => {
+    for (const text of ["*ouvert", "a *ouvert", "__ouvert", "a ~~ouvert", "`ouvert", "fin *", "fin **", "fin \\"]) expect(html(text)).toBe(text);
+  });
+  it("ne crée pas de nœuds de texte vides", () => {
+    expect(md("**a**")).toHaveLength(1);
+    expect(md("a**b**c")).toHaveLength(3);
+  });
   it("ne touche pas aux signes isolés, mal fermés ou collés à des espaces", () => {
     for (const text of ["2 * 3 * 4", "**ouvert", "a * b", "snake_case_name", "**  **", "5*"]) expect(html(text)).toBe(text);
   });

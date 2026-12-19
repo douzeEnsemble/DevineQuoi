@@ -1,4 +1,5 @@
 import { qrBlock } from "../components/qrBlock";
+import { saveQrButton } from "../components/saveQrButton";
 import { h, replaceChildren } from "../lib/dom";
 import { routeHash, routeUrl } from "../lib/route";
 import { isAdminView } from "./admin";
@@ -26,19 +27,21 @@ export function mountPrint(root: HTMLElement, code: string, token: string, deps:
     print.addEventListener("click", () => window.print());
     // Un billet : le numéro en grand, l'invitation à scanner. Le texte de la
     // question reste facultatif (.with-text) : posé près de l'objet, il peut donner un indice.
-    const card = (key: string, qr: HTMLElement, title: string, invite: string, text: Child[], place = "") =>
+    const card = (key: string, url: string, qrLabel: string, title: string, invite: string, text: Child[], place = "") =>
       h(
         "figure",
         { class: "qr-card", hidden: skipped.has(key), "data-card": key },
-        qr,
+        qrBlock(url, qrLabel),
         h("figcaption", {}, h("strong", { class: "qr-number" }, title), h("span", { class: "qr-invite" }, invite), h("span", { class: "qr-text" }, ...text), place && h("span", { class: "qr-place" }, `Objet : ${place}`), h("span", { class: "qr-code" }, `${view.title} · ${code}`)),
+        // Hors de la planche : l'image se garde, la carte seule s'imprime.
+        saveQrButton(url, `${code} ${title}`, "btn no-print"),
       );
     const sheet = h(
       "div",
       { class: "sheet" },
-      card("join", qrBlock(routeUrl({ name: "game", code }), "QR code pour rejoindre la partie"), "Rejoindre", "Scanne pour rejoindre la partie", [view.title]),
+      card("join", routeUrl({ name: "game", code }), "QR code pour rejoindre la partie", "Rejoindre", "Scanne pour rejoindre la partie", [view.title]),
       ...view.questions.map((question, index) =>
-        card(question.id, qrBlock(routeUrl({ name: "question", code, questionId: question.id }), `QR code de la question ${index + 1}`), `Question ${index + 1}`, "Scanne pour répondre", md(question.text), question.place),
+        card(question.id, routeUrl({ name: "question", code, questionId: question.id }), `QR code de la question ${index + 1}`, `Question ${index + 1}`, "Scanne pour répondre", md(question.text), question.place),
       ),
     );
     // Quoi imprimer : le QR code de la partie suffit souvent (les joueurs y trouvent la liste des questions).
