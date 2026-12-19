@@ -48,7 +48,8 @@ export function mountPrint(root: HTMLElement, code: string, token: string, deps:
     const apply = () => {
       boxes.forEach((box, index) => {
         const key = choices[index].key;
-        box.checked ? skipped.delete(key) : skipped.add(key);
+        if (box.checked) skipped.delete(key);
+        else skipped.add(key);
         sheet.querySelector<HTMLElement>(`[data-card="${key}"]`)!.hidden = !box.checked;
       });
       const empty = boxes.every((box) => !box.checked);
