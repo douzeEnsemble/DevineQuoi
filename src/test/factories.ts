@@ -15,9 +15,9 @@ export function adminQuestion(over: Partial<AdminQuestion> = {}): AdminQuestion 
 // Un joueur sans réponses précisées n'a répondu à rien : une case par question, comme l'envoie le serveur.
 export function adminView(over: Partial<AdminView> = {}): AdminView {
   const view: AdminView = { code: "ABC123", title: "Rallye", started: false, leaderboardOpen: false, navigation: true, questions: [], players: [], leaderboard: [], ...over };
-  return { ...view, players: view.players.map((player) => (player.choices.length > 0 ? player : { ...player, choices: view.questions.map(() => null) })) };
+  return { ...view, players: view.players.map((player) => (player.choices.length > 0 ? player : { ...player, choices: view.questions.map(() => null), outcomes: view.questions.map(() => "none" as const) })) };
 }
 
 export function adminPlayer(over: Partial<AdminPlayer> = {}): AdminPlayer {
-  return { name: "Léa", answered: 0, points: 0, choices: [], ...over };
+  return { name: "Léa", answered: 0, score: { points: 0, total: 0, unanswered: 0 }, choices: [], outcomes: [], ...over };
 }
