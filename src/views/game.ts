@@ -80,7 +80,9 @@ export function mountGame(root: HTMLElement, code: string, deps: Deps): () => vo
               "li",
               { class: "row" },
               // Le même numéro que sur le QR code posé près de l'objet.
-              h("a", { href: routeHash({ name: "question", code, questionId: question.id }) }, fr(`Question ${view.questions.indexOf(question) + 1} · `), ...md(question.text)),
+              // Le lien est en inline-flex (cible tactile) : sans l'enveloppe, chaque morceau de texte
+              // deviendrait un élément flex et les espaces autour d'un **gras** disparaîtraient.
+              h("a", { href: routeHash({ name: "question", code, questionId: question.id }) }, h("span", {}, fr(`Question ${view.questions.indexOf(question) + 1} · `), ...md(question.text))),
               // La première question encore à faire est signalée à la place de « À répondre » : une seule pastille.
               h("span", { class: "states" }, h("span", { class: `badge${statusClass(question)}` }, status(question))),
             ),

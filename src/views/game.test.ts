@@ -188,6 +188,13 @@ describe("vue d'ensemble", () => {
   });
 });
 
+describe("mise en forme", () => {
+  it("garde les espaces autour d'un gras : le texte du lien est un seul élément flex", () => {
+    connection.emitView(playerView({ questions: [playerQuestion({ id: "q1abcdef", text: "Le **chat** noir" })] }));
+    expect(body().querySelector("ol li a")!.outerHTML).toBe('<a href="#/q/ABC123/q1abcdef"><span>Question 1 · Le <strong>chat</strong> noir</span></a>');
+  });
+});
+
 describe("structure", () => {
   it("a une structure exacte", () => {
     connection.emitView(
@@ -197,6 +204,6 @@ describe("structure", () => {
         leaderboard: [{ name: "Léa", points: 1 }],
       }),
     );
-    expect(root.innerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<p class="warning" role="status"></p><div class="page-body"><h1>Rallye</h1><p class="hint">Code de la partie : ABC123 · 1 question répondue sur 2</p><div><p class="stamp stamp-big stamp-won">Tu es 1<sup>er</sup> sur 1</p></div><p class="verdict">Ton score : 1 sur 2 quiz.</p><h2>Les questions</h2><ol class="plain-list"><li class="row"><a href="#/q/ABC123/q1abcdef">Question 1 · Un</a><span class="states"><span class="badge">Répondu</span></span></li><li class="row"><a href="#/q/ABC123/q2abcdef">Question 2 · Deux</a><span class="states"><span class="badge">À répondre</span></span></li></ol><section><h2>Classement</h2><p class="hint">Un point par bonne réponse à un quiz dévoilé ; les sondages ne comptent pas.</p><ul class="plain-list ranking"><li class="is-me">1er · Léa : 1 (toi)</li></ul></section><div class="notify"><button type="button" class="btn">Me prévenir des résultats</button><p class="hint">Les notifications ne concernent que cette partie.</p></div></div><div class="banner-slot"></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Changer de joueur (tu es Léa)</summary><form class="inline-form" novalidate=""><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
+    expect(root.innerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<p class="warning" role="status"></p><div class="page-body"><h1>Rallye</h1><p class="hint">Code de la partie : ABC123 · 1 question répondue sur 2</p><div><p class="stamp stamp-big stamp-won">Tu es 1<sup>er</sup> sur 1</p></div><p class="verdict">Ton score : 1 sur 2 quiz.</p><h2>Les questions</h2><ol class="plain-list"><li class="row"><a href="#/q/ABC123/q1abcdef"><span>Question 1 · Un</span></a><span class="states"><span class="badge">Répondu</span></span></li><li class="row"><a href="#/q/ABC123/q2abcdef"><span>Question 2 · Deux</span></a><span class="states"><span class="badge">À répondre</span></span></li></ol><section><h2>Classement</h2><p class="hint">Un point par bonne réponse à un quiz dévoilé ; les sondages ne comptent pas.</p><ul class="plain-list ranking"><li class="is-me">1er · Léa : 1 (toi)</li></ul></section><div class="notify"><button type="button" class="btn">Me prévenir des résultats</button><p class="hint">Les notifications ne concernent que cette partie.</p></div></div><div class="banner-slot"></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Changer de joueur (tu es Léa)</summary><form class="inline-form" novalidate=""><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
   });
 });
