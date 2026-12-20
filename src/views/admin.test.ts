@@ -410,7 +410,8 @@ describe("partie démarrée", () => {
       adminQuestion({ text: "Le **chat** ?", revealed: true, closed: true }),
       adminQuestion({ id: "q2abcd9z", text: "Deux", revealed: true, closed: true }),
       adminQuestion({ id: "q3abcd9z", text: "Trois" }),
-      adminQuestion({ id: "q4abcd9z", text: "Avis", kind: "poll", correct: null }),
+      // Un sondage dévoilé ne compte pas dans le score.
+      adminQuestion({ id: "q4abcd9z", text: "Avis", kind: "poll", correct: null, revealed: true, closed: true }),
     ];
     connection.emitView(started({ questions, players: [adminPlayer({ name: "Léa", answered: 3, points: 1, choices: [1, 0, null, 1] })] }));
     expect(body().querySelector("ul.players .player-detail")!.outerHTML).toBe(
@@ -418,7 +419,7 @@ describe("partie démarrée", () => {
         '<li><span>Question 1 · Le <strong>chat</strong>\u202f?</span><span class="player-answer">Un chien</span><span class="states"><span class="badge badge-won">Juste</span></span></li>' +
         '<li><span>Question 2 · Deux</span><span class="player-answer">Un chat</span><span class="states"><span class="badge badge-missed">Faux</span></span></li>' +
         '<li><span>Question 3 · Trois</span><span class="player-answer"></span><span class="states"><span class="badge">Pas répondu</span><span class="badge">Pas dévoilée</span></span></li>' +
-        '<li><span>Question 4 · Avis</span><span class="player-answer">Un chien</span><span class="states"><span class="badge">Sondage</span><span class="badge">Pas dévoilée</span></span></li>' +
+        '<li><span>Question 4 · Avis</span><span class="player-answer">Un chien</span><span class="states"><span class="badge">Sondage</span></span></li>' +
         "</ol></details>",
     );
     connection.emitView(started({ questions: questions.slice(0, 1), players: [adminPlayer({ name: "Léa", answered: 1, points: 1, choices: [1] })] }));
