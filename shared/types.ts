@@ -165,6 +165,10 @@ export interface AdminQuestion {
 export interface AdminPlayer {
   name: string;
   answered: number;
+  // Points comptés comme pour le joueur : bonnes réponses aux quiz dévoilés.
+  points: number;
+  // Sa réponse à chaque question, dans l'ordre de `questions` (indice d'origine) ; null : pas répondu.
+  choices: (number | null)[];
 }
 
 export interface AdminView {

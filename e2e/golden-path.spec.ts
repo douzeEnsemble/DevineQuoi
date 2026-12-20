@@ -39,6 +39,15 @@ test("une partie de bout en bout : questions, réponses, pourcentage, dévoileme
   await expect(tom.getByText("Pas cette fois : c'était « Un chien ».")).toBeVisible();
   await expect(lea.locator("#status")).toHaveText("Résultat dévoilé : Quel animal est dans la boîte ?");
 
+  // L'organisateur vérifie le détail d'un joueur : sa réponse, le verdict, le même score que le joueur.
+  await openTab(admin, "Joueurs");
+  const detail = admin.locator(".player-detail").filter({ hasText: "Réponses de Tom" });
+  await detail.locator("summary").click();
+  await expect(detail.locator(".player-answers > li").first()).toContainText("Un chat");
+  await expect(detail.locator(".player-answers > li").first().locator(".badge-missed")).toHaveText("Faux");
+  await expect(detail.getByText("Score : 0 sur 1 quiz dévoilé.")).toBeVisible();
+  await openTab(admin, "Questions");
+
   // Classement : fermé aux joueurs tant que l'organisateur ne l'ouvre pas.
   await lea.click("text=Toutes les questions");
   await expect(lea.getByText("Ton score : 1 sur 1 quiz.")).toBeVisible();
