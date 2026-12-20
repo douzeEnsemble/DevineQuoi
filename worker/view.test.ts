@@ -105,27 +105,29 @@ describe("playerView", () => {
     const state = play(game(), answer(0, "q1abcd", 1), answer(1, "q1abcd", 0), answer(2, "q1abcd", 1), { type: "revealQuestion", id: "q1abcd" });
     const question = playerView(state, ids[0]).questions[0];
     expect(question).toMatchObject({ closed: true, revealed: true, choice: 1, agree: null });
-    expect(question.result).toEqual({ counts: [1, 2], correct: 1 });
+    expect(question.result).toEqual({ counts: [1, 2], correct: 1, outcome: "won" });
+    expect(playerView(state, ids[1]).questions[0].result!.outcome).toBe("missed");
     expect(playerView(state, ids[0]).questions[2].result).toBeNull();
   });
 
   it("donne correct: null pour un sondage dévoilé", () => {
-    const state = play(game(), { type: "revealQuestion", id: "q3abcd" });
-    expect(playerView(state, ids[0]).questions[2].result).toEqual({ counts: [0, 0], correct: null });
+    const state = play(game(), answer(1, "q3abcd", 1), { type: "revealQuestion", id: "q3abcd" });
+    expect(playerView(state, ids[0]).questions[2].result).toEqual({ counts: [0, 1], correct: null, outcome: "none" });
+    expect(playerView(state, ids[1]).questions[2].result!.outcome).toBe("poll");
   });
 
   it("calcule mon score sur les quiz dévoilés seulement", () => {
     const state = play(game(), answer(0, "q1abcd", 1), answer(0, "q2abcd", 0), answer(0, "q3abcd", 0));
-    expect(playerView(state, ids[0]).score).toEqual({ points: 0, total: 0 });
+    expect(playerView(state, ids[0]).score).toEqual({ points: 0, total: 0, unanswered: 0 });
     play(state, { type: "revealQuestion", id: "q1abcd" }, { type: "revealQuestion", id: "q3abcd" });
-    expect(playerView(state, ids[0]).score).toEqual({ points: 1, total: 1 });
+    expect(playerView(state, ids[0]).score).toEqual({ points: 1, total: 1, unanswered: 0 });
     play(state, { type: "revealQuestion", id: "q2abcd" });
-    expect(playerView(state, ids[0]).score).toEqual({ points: 2, total: 2 });
+    expect(playerView(state, ids[0]).score).toEqual({ points: 2, total: 2, unanswered: 0 });
   });
 
   it("ne donne aucun point pour une mauvaise réponse", () => {
     const state = play(game(), answer(1, "q1abcd", 0), { type: "revealAll" });
-    expect(playerView(state, ids[1]).score).toEqual({ points: 0, total: 2 });
+    expect(playerView(state, ids[1]).score).toEqual({ points: 0, total: 2, unanswered: 1 });
   });
 
   it("traite un joueur inconnu comme un spectateur", () => {
@@ -190,9 +192,9 @@ describe("adminView", () => {
         { id: "q3abcd", text: "Trois", kind: "poll", answers: ["A", "B"], correct: null, shuffle: false, place: "", closed: false, revealed: false, counts: [0, 0], answered: 0 },
       ],
       players: [
-        { name: "Zoé", answered: 1, points: 0, choices: [1, null, null] },
-        { name: "Léa", answered: 2, points: 0, choices: [1, 2, null] },
-        { name: "Tom", answered: 0, points: 0, choices: [null, null, null] },
+        { name: "Zoé", answered: 1, score: { points: 0, total: 0, unanswered: 0 }, choices: [1, null, null], outcomes: ["won", "none", "none"] },
+        { name: "Léa", answered: 2, score: { points: 0, total: 0, unanswered: 0 }, choices: [1, 2, null], outcomes: ["won", "missed", "none"] },
+        { name: "Tom", answered: 0, score: { points: 0, total: 0, unanswered: 0 }, choices: [null, null, null], outcomes: ["none", "none", "none"] },
       ],
       leaderboard: [
         { name: "Léa", points: 0 },
@@ -208,7 +210,7 @@ describe("adminView", () => {
     expect(view.leaderboardOpen).toBe(true);
     expect(view.leaderboard[0]).toEqual({ name: "Zoé", points: 1 });
     // Le détail par joueur compte les points comme le joueur les voit.
-    expect(view.players[0]).toEqual({ name: "Zoé", answered: 1, points: 1, choices: [1, null, null] });
+    expect(view.players[0]).toEqual({ name: "Zoé", answered: 1, score: { points: 1, total: 2, unanswered: 1 }, choices: [1, null, null], outcomes: ["won", "none", "none"] });
     expect(adminView(createGame("abc123", "Vide")!).started).toBe(false);
   });
 });
@@ -219,5 +221,51 @@ describe("joueurs fusionnés", () => {
     const view = playerView(state, ids[1]);
     expect(view.me).toBe("Zoé");
     expect(view.questions[0].choice).toBe(1);
+  });
+});
+
+// Le score ne peut pas contredire les verdicts : sur des parties tirées au hasard (réponses, changements,
+// dévoilements, effacements, fusions), le score de chacun, sa page et celle de l'organisateur disent la même chose.
+describe("accord du score et des verdicts", () => {
+  function random(seed: number): () => number {
+    let value = seed;
+    return () => {
+      value = (value * 1103515245 + 12345) % 2147483648;
+      return value / 2147483648;
+    };
+  }
+
+  it("le score compte exactement les verdicts des quiz dévoilés, partout", () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const next = random(seed);
+      const pick = (n: number) => Math.floor(next() * n);
+      const state = game();
+      const questionIds = ["q1abcd", "q2abcd", "q3abcd"];
+      for (let step = 0; step < 12; step++) {
+        const roll = pick(10);
+        const id = questionIds[pick(3)];
+        const question = state.questions.find((candidate) => candidate.id === id)!;
+        const playerName = ["Zoé", "Léa", "Tom"][pick(3)];
+        // Un message refusé (question fermée, joueur fusionné…) ne change rien : on passe au suivant.
+        if (roll < 6) applyMessage(state, answer(pick(3), id, pick(question.answers.length)));
+        else if (roll < 8) applyMessage(state, { type: "revealQuestion", id });
+        else if (roll < 9) applyMessage(state, { type: "clearAnswers", name: playerName });
+        else applyMessage(state, { type: "mergePlayers", from: playerName, into: ["Zoé", "Léa", "Tom"][pick(3)] });
+      }
+      const admin = adminView(state);
+      for (const playerId of ids) {
+        const view = playerView(state, playerId);
+        if (view.me === null) continue;
+        const quizzes = view.questions.filter((question) => question.kind === "quiz" && question.result !== null);
+        const verdicts = quizzes.map((question) => question.result!.outcome);
+        expect(view.score).toEqual({ points: verdicts.filter((verdict) => verdict === "won").length, total: quizzes.length, unanswered: verdicts.filter((verdict) => verdict === "none").length });
+        const row = admin.players.find((player) => player.name === view.me)!;
+        expect(row.score).toEqual(view.score);
+        view.questions.forEach((question, index) => {
+          if (question.result) expect(row.outcomes[index]).toBe(question.result.outcome);
+        });
+        expect(admin.leaderboard.find((entry) => entry.name === view.me)?.points ?? 0).toBe(view.score!.points);
+      }
+    }
   });
 });

@@ -1,5 +1,5 @@
 import { LIMITS } from "../../shared/types";
-import type { AdminPlayer, AdminQuestion, AdminView, PlayerView } from "../../shared/types";
+import type { AdminPlayer, AdminQuestion, AdminView, Outcome, PlayerView } from "../../shared/types";
 import { CONFIRM_DELAY_MS, confirmButton } from "../components/confirmButton";
 import { COPIED_MS, copyButton, shareButton } from "../components/linkActions";
 import { qrButton } from "../components/linkDialog";
@@ -57,33 +57,32 @@ function statusOf(question: AdminQuestion): string {
   return question.closed ? "Réponses fermées" : "Réponses ouvertes";
 }
 
-// Verdict d'une réponse pour l'organisateur, qui connaît la bonne réponse avant le dévoilement.
-function verdict(question: AdminQuestion, choice: number | null): HTMLElement {
-  if (choice === null) return h("span", { class: "badge" }, "Pas répondu");
-  if (question.correct === null) return h("span", { class: "badge" }, "Sondage");
-  return choice === question.correct ? h("span", { class: "badge badge-won" }, "Juste") : h("span", { class: "badge badge-missed" }, "Faux");
-}
+// Verdict d'une réponse, tel que le serveur l'a jugé (avant même le dévoilement pour l'organisateur).
+const VERDICTS: Record<Outcome, string> = { won: "Juste", missed: "Faux", poll: "Sondage", none: "Pas répondu" };
+const VERDICT_CLASSES: Record<Outcome, string> = { won: "badge badge-won", missed: "badge badge-missed", poll: "badge", none: "badge" };
 
 // Le détail d'un joueur, question par question : suivre la partie en direct, puis vérifier son score.
-// Seuls les quiz dévoilés comptent, comme pour le score que voit le joueur.
+// Le score est celui que voit le joueur : seuls les quiz dévoilés comptent.
 function playerAnswers(view: AdminView, player: AdminPlayer): HTMLElement {
-  const scored = view.questions.filter((question) => question.revealed && question.kind === "quiz").length;
+  const { points, total, unanswered } = player.score;
+  const missing = unanswered > 0 ? `, ${unanswered} sans réponse` : "";
   return h(
     "details",
     { class: "more player-detail" },
     h("summary", {}, `Réponses de ${player.name}`),
-    h("p", { class: "hint" }, scored === 0 ? "Aucun quiz dévoilé : pas encore de point." : `Score : ${player.points} sur ${scored} quiz dévoilé${scored > 1 ? "s" : ""}.`),
+    h("p", { class: "hint" }, total === 0 ? "Aucun quiz dévoilé : pas encore de point." : `Score : ${points} sur ${total} quiz dévoilé${total > 1 ? "s" : ""}${missing}.`),
     h(
       "ol",
       { class: "player-answers" },
       ...view.questions.map((question, index) => {
         const choice = player.choices[index];
+        const outcome = player.outcomes[index];
         return h(
           "li",
           {},
           h("span", {}, fr(`Question ${index + 1} · `), ...md(question.text)),
           h("span", { class: "player-answer" }, ...(choice === null ? [] : md(question.answers[choice]))),
-          h("span", { class: "states" }, verdict(question, choice), !question.revealed && h("span", { class: "badge" }, "Pas dévoilée")),
+          h("span", { class: "states" }, h("span", { class: VERDICT_CLASSES[outcome] }, VERDICTS[outcome]), !question.revealed && h("span", { class: "badge" }, "Pas dévoilée")),
         );
       }),
     ),

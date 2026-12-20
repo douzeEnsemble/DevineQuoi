@@ -1,4 +1,4 @@
-import type { PlayerQuestion, PlayerView } from "../../shared/types";
+import type { Outcome, PlayerQuestion, PlayerView } from "../../shared/types";
 import { notifyPanel } from "../components/notifyPanel";
 import { resultList } from "../components/results";
 import { announce, h } from "../lib/dom";
@@ -31,6 +31,8 @@ export function skipTarget(view: PlayerView, currentId: string): PlayerQuestion 
 function displayOrder(question: PlayerQuestion, code: string): number[] {
   return question.shuffle ? answerOrder(code, question.id, question.answers.length) : question.answers.map((_, index) => index);
 }
+
+const STAMPS: Record<Outcome, string> = { won: "Bonne réponse", missed: "Raté", poll: "Merci d'avoir répondu", none: "Pas de réponse" };
 
 const SUBMIT_LABEL = "Valider ma réponse";
 export const SEND_TIMEOUT_MS = 8000;
@@ -100,13 +102,14 @@ function questionBody(view: PlayerView, question: PlayerQuestion, code: string, 
 
   if (question.result) {
     markResultSeen(code, question.id);
-    const { counts, correct } = question.result;
+    const { counts, correct, outcome } = question.result;
     // Le verdict a le poids du billet d'attente : un tampon, puis le détail seulement s'il en faut un.
     // Deux formes, pas seulement deux mots : tampon plein pour une bonne réponse, tampon barré pour un raté.
-    const won = question.choice !== null && question.choice === correct;
-    const missed = question.choice !== null && correct !== null && question.choice !== correct;
-    const stamp = question.choice === null ? "Pas de réponse" : correct === null ? "Merci d'avoir répondu" : won ? "Bonne réponse" : "Raté";
-    const detail = missed ? ["Pas cette fois : c'était « ", ...md(question.answers[correct]), " »."] : null;
+    // Le verdict vient du serveur, comme le score : la page ne rejuge rien.
+    const won = outcome === "won";
+    const missed = outcome === "missed";
+    const stamp = STAMPS[outcome];
+    const detail = missed ? ["Pas cette fois : c'était « ", ...md(question.answers[correct!]), " »."] : null;
     return [...head, // Le grand tampon est réservé à un vrai verdict ; une issue sans enjeu (sondage, pas de réponse) reste sobre.
       h("p", { class: won || missed ? `stamp stamp-big${won ? " stamp-won" : " stamp-missed"}` : "stamp" }, stamp), detail && h("p", { class: "verdict" }, ...detail), resultList(question.answers, counts, { correct, mine: question.choice, order: displayOrder(question, code) }), navigation(true)];
   }

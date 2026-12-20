@@ -110,10 +110,21 @@ export type ErrorCode =
   | "full"
   | "closed";
 
+// Score sur les quiz dévoilés : points = verdicts « won », unanswered = verdicts « none ».
+export interface Score {
+  points: number;
+  total: number;
+  unanswered: number;
+}
+
 export interface LeaderboardEntry {
   name: string;
   points: number;
 }
+
+// Verdict d'une réponse, décidé par le serveur seul : le score en découle, les pages ne font que l'afficher.
+// won / missed : quiz réussi ou raté ; poll : réponse à un sondage ; none : pas de réponse.
+export type Outcome = "won" | "missed" | "poll" | "none";
 
 export interface PlayerQuestion {
   id: string;
@@ -129,7 +140,7 @@ export interface PlayerQuestion {
   // le dévoilement, ou sous MIN_ANSWERS_FOR_PERCENT réponses.
   agree: { count: number; total: number } | null;
   // Présent seulement une fois la question dévoilée.
-  result: { counts: number[]; correct: number | null } | null;
+  result: { counts: number[]; correct: number | null; outcome: Outcome } | null;
 }
 
 export interface PlayerView {
@@ -138,8 +149,8 @@ export interface PlayerView {
   started: boolean;
   // Mon pseudo, ou null si je n'ai pas (ou plus) rejoint la partie.
   me: string | null;
-  // Mes points sur les quiz dévoilés ; null si je n'ai pas rejoint.
-  score: { points: number; total: number } | null;
+  // Mes points sur les quiz dévoilés (dont ceux restés sans réponse) ; null si je n'ai pas rejoint.
+  score: Score | null;
   // Vide tant que la partie n'a pas démarré.
   questions: PlayerQuestion[];
   // Null tant que l'organisateur n'a pas ouvert le classement.
@@ -165,10 +176,12 @@ export interface AdminQuestion {
 export interface AdminPlayer {
   name: string;
   answered: number;
-  // Points comptés comme pour le joueur : bonnes réponses aux quiz dévoilés.
-  points: number;
+  // Le même score que celui que voit le joueur.
+  score: Score;
   // Sa réponse à chaque question, dans l'ordre de `questions` (indice d'origine) ; null : pas répondu.
   choices: (number | null)[];
+  // Le verdict de chaque réponse, dévoilée ou non (l'organisateur connaît les bonnes réponses).
+  outcomes: Outcome[];
 }
 
 export interface AdminView {

@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addProfile } from "../lib/profiles";
 import { fakeConnection } from "../test/fakeConnection";
+import type { Outcome } from "../../shared/types";
 import { playerQuestion, playerView } from "../test/factories";
 import { fr } from "../lib/typo";
 import { mountGame } from "./game";
@@ -33,7 +34,7 @@ describe("vue d'ensemble", () => {
     connection.emitView(
       playerView({
         questions: [
-          playerQuestion({ id: "q1abcdef", text: "Un", revealed: true, closed: true, choice: 0 }),
+          playerQuestion({ id: "q1abcdef", text: "Un", revealed: true, closed: true, choice: 0, result: { counts: [1, 0, 0], correct: 1, outcome: "missed" } }),
           playerQuestion({ id: "q2abcdef", text: "Deux", choice: 1 }),
           playerQuestion({ id: "q3abcdef", text: "Trois", closed: true }),
           playerQuestion({ id: "q4abcdef", text: "Quatre" }),
@@ -42,7 +43,7 @@ describe("vue d'ensemble", () => {
     );
     expect(document.title).toBe("Rallye · DevineQuoi");
     expect(Array.from(body().querySelectorAll("ol li")).map((li) => li.textContent)).toEqual([
-      "Question 1 · UnRésultat dévoilé",
+      "Question 1 · UnRatée",
       "Question 2 · DeuxRépondu",
       "Question 3 · TroisRéponses fermées",
       "Question 4 · QuatreÀ répondre",
@@ -67,6 +68,22 @@ describe("vue d'ensemble", () => {
     expect(body().textContent).not.toContain("scanne le QR code");
   });
 
+  it("navigation coupée : garde un quiz dévoilé resté sans réponse, pour que le score se vérifie", () => {
+    connection.emitView(
+      playerView({
+        navigation: false,
+        score: { points: 1, total: 2, unanswered: 1 },
+        questions: [
+          playerQuestion({ id: "q1abcdef", text: "Un", revealed: true, closed: true, choice: 1, result: { counts: [0, 1, 0], correct: 1, outcome: "won" } }),
+          playerQuestion({ id: "q2abcdef", text: "Deux", revealed: true, closed: true, result: { counts: [0, 1, 0], correct: 1, outcome: "none" } }),
+          playerQuestion({ id: "q3abcdef", text: "Trois" }),
+        ],
+      }),
+    );
+    expect(Array.from(body().querySelectorAll("ol li")).map((li) => li.textContent)).toEqual([fr("Question 1 · UnRéussie"), fr("Question 2 · DeuxPas répondu")]);
+    expect(body().querySelector(".verdict")!.textContent).toBe("Ton score : 1 sur 2 quiz (1 sans réponse).");
+  });
+
   it("navigation coupée et rien de répondu : invite à scanner un objet, sans liste vide", () => {
     connection.emitView(playerView({ navigation: false }));
     expect(body().textContent).toContain("Tu n'as encore répondu à aucune question : scanne le QR code d'un objet.");
@@ -84,10 +101,13 @@ describe("vue d'ensemble", () => {
   });
 
   it("montre le score seulement s'il y a des quiz dévoilés", () => {
-    connection.emitView(playerView({ score: { points: 0, total: 0 } }));
+    connection.emitView(playerView({ score: { points: 0, total: 0, unanswered: 0 } }));
     expect(body().querySelector(".verdict")).toBeNull();
-    connection.emitView(playerView({ score: { points: 2, total: 3 } }));
+    connection.emitView(playerView({ score: { points: 2, total: 3, unanswered: 0 } }));
     expect(body().querySelector(".verdict")!.textContent).toBe("Ton score : 2 sur 3 quiz.");
+    // Un quiz dévoilé sans réponse compte dans le total : le score le dit, sinon il semble faux.
+    connection.emitView(playerView({ score: { points: 5, total: 6, unanswered: 1 } }));
+    expect(body().querySelector(".verdict")!.textContent).toBe("Ton score : 5 sur 6 quiz (1 sans réponse).");
     connection.emitView(playerView({ score: null, title: "Autre" }));
     expect(body().querySelector(".verdict")).toBeNull();
   });
@@ -117,12 +137,12 @@ describe("vue d'ensemble", () => {
   });
 
   it("marque le bilan comme le tampon : plein si réussie, en pointillés si ratée", () => {
-    const result = { counts: [1, 1, 0], correct: 1 };
+    const result = (outcome: "won" | "missed") => ({ counts: [1, 1, 0], correct: 1, outcome });
     connection.emitView(
       playerView({
         questions: [
-          playerQuestion({ id: "q1abcdef", revealed: true, closed: true, choice: 1, result }),
-          playerQuestion({ id: "q2abcdef", revealed: true, closed: true, choice: 0, result }),
+          playerQuestion({ id: "q1abcdef", revealed: true, closed: true, choice: 1, result: result("won") }),
+          playerQuestion({ id: "q2abcdef", revealed: true, closed: true, choice: 0, result: result("missed") }),
           playerQuestion({ id: "q3abcdef" }),
         ],
       }),
@@ -163,14 +183,15 @@ describe("vue d'ensemble", () => {
   });
 
   it("dit mon bilan sur chaque question dévoilée", () => {
-    const result = (correct: number | null) => ({ counts: [1, 1, 0], correct });
+    // Le bilan est le verdict du serveur, jamais recalculé ici : un choix qui semble juste reste « Ratée » si le serveur l'a jugé ainsi.
+    const result = (correct: number | null, outcome: Outcome) => ({ counts: [1, 1, 0], correct, outcome });
     connection.emitView(
       playerView({
         questions: [
-          playerQuestion({ id: "q1abcdef", text: "Un", revealed: true, closed: true, choice: 1, result: result(1) }),
-          playerQuestion({ id: "q2abcdef", text: "Deux", revealed: true, closed: true, choice: 0, result: result(1) }),
-          playerQuestion({ id: "q3abcdef", text: "Trois", revealed: true, closed: true, choice: null, result: result(1) }),
-          playerQuestion({ id: "q4abcdef", text: "Quatre", kind: "poll", revealed: true, closed: true, choice: 2, result: result(null) }),
+          playerQuestion({ id: "q1abcdef", text: "Un", revealed: true, closed: true, choice: 1, result: result(1, "won") }),
+          playerQuestion({ id: "q2abcdef", text: "Deux", revealed: true, closed: true, choice: 1, result: result(1, "missed") }),
+          playerQuestion({ id: "q3abcdef", text: "Trois", revealed: true, closed: true, choice: null, result: result(1, "none") }),
+          playerQuestion({ id: "q4abcdef", text: "Quatre", kind: "poll", revealed: true, closed: true, choice: 2, result: result(null, "poll") }),
         ],
       }),
     );
@@ -199,7 +220,7 @@ describe("structure", () => {
   it("a une structure exacte", () => {
     connection.emitView(
       playerView({
-        score: { points: 1, total: 2 },
+        score: { points: 1, total: 2, unanswered: 0 },
         questions: [playerQuestion({ id: "q1abcdef", text: "Un", choice: 0 }), playerQuestion({ id: "q2abcdef", text: "Deux" })],
         leaderboard: [{ name: "Léa", points: 1 }],
       }),

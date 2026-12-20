@@ -1,4 +1,4 @@
-import type { LeaderboardEntry, PlayerQuestion } from "../../shared/types";
+import type { LeaderboardEntry, Outcome, PlayerQuestion, Score } from "../../shared/types";
 import { notifyPanel } from "../components/notifyPanel";
 import { h } from "../lib/dom";
 import { fr } from "../lib/typo";
@@ -11,23 +11,25 @@ import type { Deps } from "./deps";
 import { mountPlayerPage } from "./playerPage";
 import { md } from "../lib/markdown";
 
-// Une fois dévoilée, la ligne dit mon bilan : on ne rouvre pas chaque question pour le savoir.
+// Une fois dévoilée, la ligne dit mon bilan, tel que le serveur l'a jugé : on ne rouvre pas chaque question pour le savoir.
+const OUTCOMES: Record<Outcome, string> = { won: "Réussie", missed: "Ratée", poll: "Résultat du sondage", none: "Pas répondu" };
+
 function status(question: PlayerQuestion): string {
-  if (question.revealed) {
-    const { result, choice } = question;
-    if (!result) return "Résultat dévoilé";
-    if (choice === null) return "Pas répondu";
-    if (result.correct === null) return "Résultat du sondage";
-    return choice === result.correct ? "Réussie" : "Ratée";
-  }
+  if (question.result) return OUTCOMES[question.result.outcome];
   if (question.choice !== null) return "Répondu";
   return question.closed ? "Réponses fermées" : "À répondre";
 }
 
 // Le bilan reprend en petit la grammaire du tampon : plein pour réussi, en pointillés pour raté.
 function statusClass(question: PlayerQuestion): string {
-  const text = status(question);
-  return text === "Réussie" ? " badge-won" : text === "Ratée" ? " badge-missed" : "";
+  const outcome = question.result?.outcome;
+  return outcome === "won" ? " badge-won" : outcome === "missed" ? " badge-missed" : "";
+}
+
+// Le score dit aussi les quiz dévoilés restés sans réponse : sinon « 5 sur 6 » semble contredire six lignes réussies.
+function scoreLine(score: Score): string {
+  const missing = score.unanswered > 0 ? ` (${score.unanswered} sans réponse)` : "";
+  return `Ton score : ${score.points} sur ${score.total} quiz${missing}.`;
 }
 
 // Ma place, dite en toutes lettres, et ma ligne marquée « (toi) » : le classement affiche
@@ -59,14 +61,15 @@ export function mountGame(root: HTMLElement, code: string, deps: Deps): () => vo
       const answeredList = view.questions.filter((question) => question.choice !== null);
       const answered = answeredList.length;
       // Navigation coupée : on ne montre que ce à quoi le joueur a répondu, pas ce qui reste à trouver.
+      // Une question dévoilée n'a plus rien à cacher : elle reste visible, même sans réponse, pour que le score se vérifie ligne à ligne.
       const free = view.navigation;
-      const shown = free ? view.questions : answeredList;
+      const shown = free ? view.questions : view.questions.filter((question) => question.choice !== null || question.revealed);
       return [
         h("h1", {}, view.title),
         h("p", { class: "hint" }, `Code de la partie : ${code} · ${answered} question${answered > 1 ? "s" : ""} répondue${answered > 1 ? "s" : ""}${free ? ` sur ${view.questions.length}` : ""}`),
         // Le sommet de la page : le rang, dès que le classement est ouvert.
         view.leaderboard && rankLine(view.leaderboard, view.me),
-        view.score && view.score.total > 0 && h("p", { class: "verdict" }, `Ton score : ${view.score.points} sur ${view.score.total} quiz.`),
+        view.score && view.score.total > 0 && h("p", { class: "verdict" }, scoreLine(view.score)),
         finished && h("p", {}, "C'est fini : toutes les questions sont dévoilées. Merci d'avoir joué !"),
         finished && !view.leaderboard && h("p", { class: "hint" }, "Si l'organisateur ouvre le classement, il s'affichera ici : garde cette page."),
         h("h2", {}, free ? "Les questions" : "Mes réponses"),
