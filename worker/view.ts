@@ -88,10 +88,16 @@ export function adminView(state: GameState): AdminView {
         answered: tally.reduce((sum, count) => sum + count, 0),
       };
     }),
-    players: state.players.map((player) => ({
-      name: player.name,
-      answered: state.answers.filter((answer) => answer.playerId === player.id).length,
-    })),
+    // Le détail par joueur : l'organisateur suit la partie et vérifie les scores (il connaît déjà les bonnes réponses).
+    players: state.players.map((player) => {
+      const mine = state.answers.filter((answer) => answer.playerId === player.id);
+      return {
+        name: player.name,
+        answered: mine.length,
+        points: points(state, player.id),
+        choices: state.questions.map((question) => mine.find((answer) => answer.questionId === question.id)?.choice ?? null),
+      };
+    }),
     leaderboard: leaderboard(state),
   };
 }

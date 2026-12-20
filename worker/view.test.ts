@@ -190,9 +190,9 @@ describe("adminView", () => {
         { id: "q3abcd", text: "Trois", kind: "poll", answers: ["A", "B"], correct: null, shuffle: false, place: "", closed: false, revealed: false, counts: [0, 0], answered: 0 },
       ],
       players: [
-        { name: "Zoé", answered: 1 },
-        { name: "Léa", answered: 2 },
-        { name: "Tom", answered: 0 },
+        { name: "Zoé", answered: 1, points: 0, choices: [1, null, null] },
+        { name: "Léa", answered: 2, points: 0, choices: [1, 2, null] },
+        { name: "Tom", answered: 0, points: 0, choices: [null, null, null] },
       ],
       leaderboard: [
         { name: "Léa", points: 0 },
@@ -207,6 +207,8 @@ describe("adminView", () => {
     const view = adminView(state);
     expect(view.leaderboardOpen).toBe(true);
     expect(view.leaderboard[0]).toEqual({ name: "Zoé", points: 1 });
+    // Le détail par joueur compte les points comme le joueur les voit.
+    expect(view.players[0]).toEqual({ name: "Zoé", answered: 1, points: 1, choices: [1, null, null] });
     expect(adminView(createGame("abc123", "Vide")!).started).toBe(false);
   });
 });

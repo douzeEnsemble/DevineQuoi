@@ -1,5 +1,5 @@
 import { LIMITS } from "../../shared/types";
-import type { AdminQuestion, AdminView, PlayerView } from "../../shared/types";
+import type { AdminPlayer, AdminQuestion, AdminView, PlayerView } from "../../shared/types";
 import { CONFIRM_DELAY_MS, confirmButton } from "../components/confirmButton";
 import { COPIED_MS, copyButton, shareButton } from "../components/linkActions";
 import { qrButton } from "../components/linkDialog";
@@ -55,6 +55,39 @@ function draftSummary(question: AdminQuestion): Child[] {
 function statusOf(question: AdminQuestion): string {
   if (question.revealed) return "Dévoilée";
   return question.closed ? "Réponses fermées" : "Réponses ouvertes";
+}
+
+// Verdict d'une réponse pour l'organisateur, qui connaît la bonne réponse avant le dévoilement.
+function verdict(question: AdminQuestion, choice: number | null): HTMLElement {
+  if (choice === null) return h("span", { class: "badge" }, "Pas répondu");
+  if (question.correct === null) return h("span", { class: "badge" }, "Sondage");
+  return choice === question.correct ? h("span", { class: "badge badge-won" }, "Juste") : h("span", { class: "badge badge-missed" }, "Faux");
+}
+
+// Le détail d'un joueur, question par question : suivre la partie en direct, puis vérifier son score.
+// Seuls les quiz dévoilés comptent, comme pour le score que voit le joueur.
+function playerAnswers(view: AdminView, player: AdminPlayer): HTMLElement {
+  const scored = view.questions.filter((question) => question.revealed && question.kind === "quiz").length;
+  return h(
+    "details",
+    { class: "more player-detail" },
+    h("summary", {}, `Réponses de ${player.name}`),
+    h("p", { class: "hint" }, scored === 0 ? "Aucun quiz dévoilé : pas encore de point." : `Score : ${player.points} sur ${scored} quiz dévoilé${scored > 1 ? "s" : ""}.`),
+    h(
+      "ol",
+      { class: "player-answers" },
+      ...view.questions.map((question, index) => {
+        const choice = player.choices[index];
+        return h(
+          "li",
+          {},
+          h("span", {}, fr(`Question ${index + 1} · `), ...md(question.text)),
+          h("span", { class: "player-answer" }, ...(choice === null ? [] : md(question.answers[choice]))),
+          h("span", { class: "states" }, verdict(question, choice), !question.revealed && h("span", { class: "badge" }, "Pas dévoilée")),
+        );
+      }),
+    ),
+  );
 }
 
 export function mountAdmin(root: HTMLElement, code: string, token: string, deps: Deps): () => void {
@@ -371,6 +404,7 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
                     player.answered > 0 && !allRevealed && confirmButton("Effacer ses réponses", "Confirmer : effacer", () => send({ type: "clearAnswers", name: player.name }), "btn", `pour ${player.name}`),
                     confirmButton("Exclure", "Confirmer : exclure", () => send({ type: "kickPlayer", name: player.name }), "btn", player.name),
                   ),
+                  playerAnswers(view, player),
                   mergeChoices(view, player),
                 ),
               ),
