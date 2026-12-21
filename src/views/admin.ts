@@ -5,6 +5,7 @@ import { COPIED_MS, copyButton, shareButton } from "../components/linkActions";
 import { qrButton } from "../components/linkDialog";
 import { questionEditor } from "../components/questionEditor";
 import { resultList } from "../components/results";
+import { unconfirmedAlerts } from "../components/unconfirmedAlerts";
 import { createGame } from "../lib/api";
 import { h, replaceChildren } from "../lib/dom";
 import type { Child } from "../lib/dom";
@@ -110,7 +111,7 @@ export function mountAdmin(root: HTMLElement, code: string, token: string, deps:
   let refocus: { id: string; direction: "up" | "down" } | null = null;
   // Posé par « Supprimer la partie » : la fermeture qui suit est voulue, la page le dit.
   let deleted = false;
-  replaceChildren(root, body, error, connectionNote);
+  replaceChildren(root, body, error, unconfirmedAlerts(connection), connectionNote);
 
   // Quitter la page avec une question à moitié saisie : le navigateur demande confirmation.
   const warnBeforeLeaving = (event: BeforeUnloadEvent) => {

@@ -180,6 +180,18 @@ describe("avec un profil", () => {
     expect(root.querySelector(".error")!.getAttribute("role")).toBe("alert");
   });
 
+  it("signale une réponse que le serveur n'a pas enregistrée, avec de quoi la renvoyer", () => {
+    mount();
+    const retry = vi.fn();
+    connection.emitUnconfirmed({ key: "answer:q1abcd9z", label: "Ta réponse n'a pas été enregistrée.", retry });
+    const alert = root.querySelector(".unconfirmed p")!;
+    expect(alert.firstChild!.textContent).toBe("Ta réponse n'a pas été enregistrée.");
+    (alert.querySelector("button") as HTMLButtonElement).click();
+    expect(retry).toHaveBeenCalledTimes(1);
+    connection.emitConfirmed("answer:q1abcd9z");
+    expect(root.querySelector(".unconfirmed p")).toBeNull();
+  });
+
   it("signale la perte de connexion puis son retour", () => {
     mount();
     connection.emitStatus(false);
@@ -220,10 +232,10 @@ describe("structure", () => {
     expect(root.innerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<h1>Bienvenue !</h1><p class="hint">Tu rejoins la partie ABC123.</p><p>Choisis un prénom ou un pseudo : tous les joueurs le verront, et il apparaîtra dans le classement.</p><p class="hint">Ensuite, tu réponds à chaque question en scannant son objet ; l'organisateur dévoile les résultats plus tard. Si on te redemande ton pseudo à un autre scan, remets le même (majuscules ou minuscules, peu importe).</p><form class="inline-form" novalidate=""><label for="profile-name-N">Ton prénom ou ton pseudo</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Jouer</button></form>"`);
     addProfile("Léa");
     mount();
-    expect(root.innerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<p class="warning" role="status"></p><div class="page-body"></div><div class="banner-slot"></div><p class="error" role="alert"></p><p class="hint" role="status"></p><details class="switcher"><summary>Changer de joueur (tu es Léa)</summary><form class="inline-form" novalidate=""><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
+    expect(root.innerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<p class="warning" role="status"></p><div class="page-body"></div><div class="banner-slot"></div><p class="error" role="alert"></p><div class="unconfirmed"></div><p class="hint" role="status"></p><details class="switcher"><summary>Changer de joueur (tu es Léa)</summary><form class="inline-form" novalidate=""><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
     connection.emitStatus(false);
     connection.emitError("full");
-    expect(root.innerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<p class="warning" role="status"></p><div class="page-body"></div><div class="banner-slot"></div><p class="error" role="alert">La partie est complète.</p><p class="hint" role="status">Connexion perdue, nouvelle tentative…</p><details class="switcher"><summary>Changer de joueur (tu es Léa)</summary><form class="inline-form" novalidate=""><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
+    expect(root.innerHTML.replace(/profile-name-\d+/g, "profile-name-N")).toMatchInlineSnapshot(`"<p class="warning" role="status"></p><div class="page-body"></div><div class="banner-slot"></div><p class="error" role="alert">La partie est complète.</p><div class="unconfirmed"></div><p class="hint" role="status">Connexion perdue, nouvelle tentative…</p><details class="switcher"><summary>Changer de joueur (tu es Léa)</summary><form class="inline-form" novalidate=""><label for="profile-name-N">Ou un nouveau joueur</label><input id="profile-name-N" type="text" maxlength="24" autocomplete="nickname" placeholder="Ex. Léa"><p class="error" role="alert"></p><button type="submit" class="btn primary">Ajouter</button></form></details>"`);
     connection.emitGone();
     expect(root.querySelector(".page-body")!.innerHTML).toMatchInlineSnapshot(`"<h1>Partie introuvable</h1><p>Vérifie le code ou rescanne le QR code.</p><a href="#/">Retour à l'accueil</a>"`);
   });
