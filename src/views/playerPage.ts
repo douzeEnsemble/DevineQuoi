@@ -2,6 +2,7 @@ import type { Child } from "../lib/dom";
 import type { PlayerView } from "../../shared/types";
 import { playerSwitcher } from "../components/playerSwitcher";
 import { profileForm } from "../components/profileForm";
+import { unconfirmedAlerts } from "../components/unconfirmedAlerts";
 import { announce, h, replaceChildren } from "../lib/dom";
 import { errorText } from "../lib/errors";
 import { rememberPlayed } from "../lib/games";
@@ -87,7 +88,7 @@ function connectPlayer(root: HTMLElement, spec: PlayerPageSpec, profile: Profile
     restart();
   });
   // Le bandeau est sous la page, collé au bas de l'écran : il ne déplace jamais ce qu'on est en train de lire ou de viser.
-  replaceChildren(root, notice, main, banner, error, connectionNote, switcher);
+  replaceChildren(root, notice, main, banner, error, unconfirmedAlerts(connection), connectionNote, switcher);
 
   let previous: PlayerView | null = null;
   let shownKey: string | null = null;
