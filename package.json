@@ -21,21 +21,21 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@cloudflare/workers-types": "^5.20261115.1",
-    "@playwright/test": "^1.66.0",
-    "@stryker-mutator/core": "^10.1.1",
-    "@swc/core": "^1.16.22",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@playwright/test": "^1.66.1",
+    "@stryker-mutator/core": "^10.2.0",
+    "@swc/core": "^1.16.32",
     "@types/qrcode": "^1.5.6",
     "@vitest/coverage-v8": "^5.1.1",
     "concurrently": "^10.1.0",
     "dependency-cruiser": "^18.8.0",
     "jsdom": "^31.3.0",
     "oxlint": "^1.94.0",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.0.5",
-    "wrangler": "^4.174.0"
+    "wrangler": "^4.176.0"
   },
   "dependencies": {
     "qrcode": "^1.5.4"
